@@ -50,8 +50,10 @@ class ExportWorker @AssistedInject constructor(
         setForeground(createForegroundInfo(project.title, 0))
 
         val outFile = storageManager.createExportFile(config.outputFileName)
+        var lastEncoderUsed: String? = null
         return try {
             val result = exportEngine.exportProject(project, config, outFile) { update ->
+                if (!update.encoderUsed.isNullOrBlank()) lastEncoderUsed = update.encoderUsed
                 exportJobDao.upsert(
                     jobEntity.copy(
                         status = update.status.name,
@@ -61,7 +63,13 @@ class ExportWorker @AssistedInject constructor(
                         etaSeconds = update.etaSeconds
                     )
                 )
-                setProgress(workDataOf(KEY_PROGRESS to update.progress, KEY_STATUS to update.status.name))
+                setProgress(
+                    workDataOf(
+                        KEY_PROGRESS to update.progress,
+                        KEY_STATUS to update.status.name,
+                        KEY_ENCODER_USED to (lastEncoderUsed ?: "")
+                    )
+                )
                 if (update.framesRendered % 8 == 0) {
                     setForeground(createForegroundInfo(project.title, (update.progress * 100).toInt()))
                 }
@@ -82,7 +90,12 @@ class ExportWorker @AssistedInject constructor(
                             completedAtMs = System.currentTimeMillis()
                         )
                     )
-                    Result.success(workDataOf(KEY_OUTPUT_PATH to file.absolutePath))
+                    Result.success(
+                        workDataOf(
+                            KEY_OUTPUT_PATH to file.absolutePath,
+                            KEY_ENCODER_USED to (lastEncoderUsed ?: "")
+                        )
+                    )
                 },
                 onFailure = { err ->
                     exportJobDao.upsert(
@@ -136,6 +149,7 @@ class ExportWorker @AssistedInject constructor(
         const val KEY_PROGRESS = "progress"
         const val KEY_STATUS = "status"
         const val KEY_OUTPUT_PATH = "output_path"
+        const val KEY_ENCODER_USED = "encoder_used"
         const val KEY_ERROR = "error"
         private const val CHANNEL_ID = "voxmotion_exports"
         private const val NOTIFICATION_ID = 4102

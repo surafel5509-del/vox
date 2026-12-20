@@ -5,13 +5,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.voxmotion.core.data.AssetRepository
 import com.voxmotion.core.data.ProjectRepository
+import com.voxmotion.core.media.BuiltInSfxPreset
+import com.voxmotion.core.media.SoundEffectsLibrary
 import com.voxmotion.core.media.VoiceOverRecorder
 import com.voxmotion.core.model.AnimationPreset
 import com.voxmotion.core.model.AnimationPresetRef
 import com.voxmotion.core.model.AssetKind
 import com.voxmotion.core.model.ChronologyData
 import com.voxmotion.core.model.ClipPayload
-import com.voxmotion.core.model.ClipTransform
 import com.voxmotion.core.model.DocumentaryProject
 import com.voxmotion.core.model.EvidenceBoardData
 import com.voxmotion.core.model.GeoPoint
@@ -51,6 +52,7 @@ class StudiosViewModel @Inject constructor(
     private val assetRepository: AssetRepository,
     private val storageManager: StudioStorageManager,
     private val geocoder: GeocodingProvider,
+    val soundEffectsLibrary: SoundEffectsLibrary,
     val voiceRecorder: VoiceOverRecorder,
     val aiScriptProvider: AiScriptProvider,
     val aiImageProvider: AiImageProvider,
@@ -156,6 +158,44 @@ class StudiosViewModel @Inject constructor(
                 asset.durationMs.coerceAtLeast(1500L),
                 ClipPayload.Audio(asset.id, asset.localPath ?: asset.uriString),
                 onDone
+            )
+        }
+    }
+
+    fun addSoundEffectToTimeline(preset: BuiltInSfxPreset, onDone: () -> Unit) {
+        viewModelScope.launch {
+            val wav = soundEffectsLibrary.getOrSynthesizeWav(preset)
+            val asset = assetRepository.registerLocalFile(wav, "${preset.title}.wav", AssetKind.AUDIO, "audio/wav", "SFX")
+            commitClipToTrack(
+                TrackType.SFX,
+                preset.title,
+                preset.durationMs.coerceAtLeast(400L),
+                ClipPayload.Audio(asset.id, asset.localPath ?: asset.uriString),
+                onDone
+            )
+        }
+    }
+
+    fun previewSoundEffectFile(preset: BuiltInSfxPreset, onReady: (File) -> Unit) {
+        viewModelScope.launch {
+            val wav = soundEffectsLibrary.getOrSynthesizeWav(preset)
+            onReady(wav)
+        }
+    }
+
+    fun importCustomFont(uri: Uri, onImported: (String) -> Unit) {
+        viewModelScope.launch {
+            assetRepository.importFromUri(uri, AssetKind.FONT).fold(
+                onSuccess = { asset ->
+                    val path = asset.localPath
+                    if (!path.isNullOrBlank()) {
+                        statusMessage.value = "Loaded font: ${asset.name}"
+                        onImported(path)
+                    } else {
+                        statusMessage.value = "Font imported without local file path."
+                    }
+                },
+                onFailure = { statusMessage.value = "Font import failed: ${it.message}" }
             )
         }
     }

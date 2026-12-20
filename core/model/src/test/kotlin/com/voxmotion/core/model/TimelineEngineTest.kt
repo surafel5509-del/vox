@@ -101,4 +101,58 @@ class TimelineEngineTest {
         assertTrue(TimelineEngine.isVoiceOverActiveAt(withVo, 1200L))
         assertFalse(TimelineEngine.isVoiceOverActiveAt(withVo, 3000L))
     }
+
+    @Test
+    fun phase2TracksMarkersFreezeReverseCopyPasteAndKeyframes() {
+        val base = DocumentaryProject(title = "Pro Timeline")
+        val (withNewTrack, extraTrack) = TimelineEngine.addTrack(base, TrackType.SECONDARY_VIDEO, "B-Roll 2")
+        assertEquals(13, withNewTrack.tracks.size)
+        val renamed = TimelineEngine.renameTrack(withNewTrack, extraTrack.id, "Archive Overlay")
+        assertEquals("Archive Overlay", renamed.tracks.first { it.id == extraTrack.id }.name)
+        val removed = TimelineEngine.removeTrack(renamed, extraTrack.id)
+        assertEquals(12, removed.tracks.size)
+
+        // Video clip freeze frame + speed-aware split
+        val videoClip = TimelineClip(
+            id = "v1",
+            trackId = "trk_main_video",
+            label = "Footage",
+            startMs = 0L,
+            durationMs = 4000L,
+            sourceDurationMs = 8000L,
+            payload = ClipPayload.Video("a1", "file:///vid.mp4", playbackSpeed = 2.0f)
+        )
+        var p = TimelineEngine.addClip(removed, "trk_main_video", videoClip)
+        val frozen = TimelineEngine.createFreezeFrameAt(p, "v1", 2000L, freezeDurationMs = 1500L)
+        assertEquals(3, frozen.clipCount)
+        val freezeClip = frozen.tracks.first { it.id == "trk_main_video" }.clips[1]
+        assertTrue((freezeClip.payload as ClipPayload.Video).isFreezeFrame)
+        assertEquals(4000L, (freezeClip.payload as ClipPayload.Video).freezeAtSourceMs)
+
+        // Speed-aware split
+        val split = TimelineEngine.splitClipAt(p, "v1", 1000L)
+        val vClips = split.tracks.first { it.id == "trk_main_video" }.clips
+        assertEquals(2000L, vClips[1].sourceStartMs) // 1000ms * 2x speed
+
+        // Markers & magnetic snap
+        p = TimelineEngine.addMarker(p, 3500L, "Beat Drop")
+        assertEquals(3500L, TimelineEngine.findSnapTimeMs(p, 3420L, playheadMs = 0L))
+
+        // Copy / paste / toggle hide
+        val copied = TimelineEngine.copyClips(p, setOf("v1"))
+        p = TimelineEngine.pasteClips(p, copied, 6000L)
+        assertEquals(2, p.clipCount)
+        p = TimelineEngine.toggleClipHidden(p, "v1")
+        assertTrue(TimelineEngine.activeVisualClipsAt(p, 500L).isEmpty())
+
+        // CapCut-style keyframe toggle + adjacent jump
+        p = TimelineEngine.toggleKeyframeAt(p, "v1", AnimatableProperty.OPACITY, 500L, 0.2f)
+        p = TimelineEngine.toggleKeyframeAt(p, "v1", AnimatableProperty.OPACITY, 1500L, 1.0f)
+        val c1 = p.findClip("v1")!!.second
+        assertTrue(TimelineEngine.hasKeyframeNear(c1, AnimatableProperty.OPACITY, 505L))
+        assertEquals(1500L, TimelineEngine.findAdjacentKeyframeTimeMs(c1, AnimatableProperty.OPACITY, 500L, direction = 1))
+        assertEquals(500L, TimelineEngine.findAdjacentKeyframeTimeMs(c1, AnimatableProperty.OPACITY, 1500L, direction = -1))
+        p = TimelineEngine.toggleKeyframeAt(p, "v1", AnimatableProperty.OPACITY, 505L, 0.2f)
+        assertFalse(TimelineEngine.hasKeyframeNear(p.findClip("v1")!!.second, AnimatableProperty.OPACITY, 505L))
+    }
 }

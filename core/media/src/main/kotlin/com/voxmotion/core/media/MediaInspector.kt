@@ -69,6 +69,7 @@ class DeviceCapabilityInspector @Inject constructor(
         }
 
         val supportedRes = buildList {
+            add(VideoResolutionPreset.SD_480P)
             add(VideoResolutionPreset.HD_720P)
             if (maxW >= 1920 && maxH >= 1080) add(VideoResolutionPreset.FHD_1080P)
             if (maxW >= 2560 && maxH >= 1440) add(VideoResolutionPreset.QHD_1440P)

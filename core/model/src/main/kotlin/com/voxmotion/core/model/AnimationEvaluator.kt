@@ -1,6 +1,8 @@
 package com.voxmotion.core.model
 
 import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.math.sin
 
@@ -48,7 +50,11 @@ object AnimationEvaluator {
     }
 
     fun evaluateTrack(track: KeyframeTrack, clipTimeMs: Long): Float? {
-        val sorted = track.keyframes.sortedBy { it.timeMs }
+        return evaluateKeyframes(track.keyframes, clipTimeMs)
+    }
+
+    fun evaluateKeyframes(keyframes: List<Keyframe>, clipTimeMs: Long): Float? {
+        val sorted = keyframes.sortedBy { it.timeMs }
         if (sorted.isEmpty()) return null
         if (clipTimeMs <= sorted.first().timeMs) return sorted.first().value
         if (clipTimeMs >= sorted.last().timeMs) return sorted.last().value
@@ -65,6 +71,82 @@ object AnimationEvaluator {
             }
         }
         return sorted.last().value
+    }
+
+    fun evaluateEffectIntensity(effect: VisualEffect, clipTimeMs: Long): Float {
+        if (!effect.enabled) return 0f
+        if (effect.keyframes.isEmpty()) return effect.intensity.coerceIn(0f, 1f)
+        return (evaluateKeyframes(effect.keyframes, clipTimeMs) ?: effect.intensity).coerceIn(0f, 1f)
+    }
+
+    fun evaluateAudioVolume(clip: TimelineClip, clipTimeMs: Long): Float {
+        val track = clip.keyframes.firstOrNull { it.property == AnimatableProperty.AUDIO_VOLUME }
+        return if (track != null && track.keyframes.isNotEmpty()) {
+            (evaluateTrack(track, clipTimeMs) ?: clip.audioSettings.volume).coerceIn(0f, 2f)
+        } else {
+            clip.audioSettings.volume.coerceIn(0f, 2f)
+        }
+    }
+
+    /**
+     * Evaluates a smooth motion path using piecewise Catmull-Rom interpolation across
+     * normalized waypoints (x, y, t in [0..1]). Also returns tangent angle in degrees.
+     */
+    fun evaluateMotionPath(
+        points: List<MotionPathPoint>,
+        progress: Float
+    ): Triple<Float, Float, Float>? {
+        if (points.size < 2) return null
+        val sorted = points.sortedBy { it.t }
+        val u = progress.coerceIn(0f, 1f)
+        if (u <= sorted.first().t) {
+            val a = sorted[0]
+            val b = sorted[1]
+            val ang = Math.toDegrees(atan2((b.y - a.y).toDouble(), (b.x - a.x).toDouble())).toFloat()
+            return Triple(a.x, a.y, ang)
+        }
+        if (u >= sorted.last().t) {
+            val a = sorted[sorted.lastIndex - 1]
+            val b = sorted.last()
+            val ang = Math.toDegrees(atan2((b.y - a.y).toDouble(), (b.x - a.x).toDouble())).toFloat()
+            return Triple(b.x, b.y, ang)
+        }
+        for (i in 0 until sorted.lastIndex) {
+            val p1 = sorted[i]
+            val p2 = sorted[i + 1]
+            if (u in p1.t..p2.t) {
+                val p0 = sorted.getOrElse(i - 1) { p1 }
+                val p3 = sorted.getOrElse(i + 2) { p2 }
+                val span = (p2.t - p1.t).coerceAtLeast(0.0001f)
+                val s = ((u - p1.t) / span).coerceIn(0f, 1f)
+                val x = catmullRom(p0.x, p1.x, p2.x, p3.x, s)
+                val y = catmullRom(p0.y, p1.y, p2.y, p3.y, s)
+                val sNext = (s + 0.02f).coerceAtMost(1f)
+                val nx = catmullRom(p0.x, p1.x, p2.x, p3.x, sNext)
+                val ny = catmullRom(p0.y, p1.y, p2.y, p3.y, sNext)
+                val dx = nx - x
+                val dy = ny - y
+                val ang = if (abs(dx) < 1e-5f && abs(dy) < 1e-5f) {
+                    Math.toDegrees(atan2((p2.y - p1.y).toDouble(), (p2.x - p1.x).toDouble())).toFloat()
+                } else {
+                    Math.toDegrees(atan2(dy.toDouble(), dx.toDouble())).toFloat()
+                }
+                return Triple(x, y, ang)
+            }
+        }
+        val last = sorted.last()
+        return Triple(last.x, last.y, 0f)
+    }
+
+    private fun catmullRom(p0: Float, p1: Float, p2: Float, p3: Float, t: Float): Float {
+        val t2 = t * t
+        val t3 = t2 * t
+        return 0.5f * (
+            (2f * p1) +
+                (-p0 + p2) * t +
+                (2f * p0 - 5f * p1 + 4f * p2 - p3) * t2 +
+                (-p0 + 3f * p1 - 3f * p2 + p3) * t3
+            )
     }
 
     fun interpolateColorArgb(from: Long, to: Long, t: Float): Long {
@@ -128,6 +210,19 @@ object AnimationEvaluator {
         val camRot = map[AnimatableProperty.CAMERA_ROTATION]?.let { evaluateTrack(it, clipTimeMs) } ?: 0f
         val tintColor = map[AnimatableProperty.COLOR_ARGB]?.let { evaluateColorTrack(it, clipTimeMs) }
 
+        var autoOrientAngle: Float? = null
+        if (clip.motionPath.size >= 2) {
+            val progress = (clipTimeMs.toFloat() / clip.durationMs.coerceAtLeast(1L)).coerceIn(0f, 1f)
+            evaluateMotionPath(clip.motionPath, progress)?.let { (mx, my, ang) ->
+                posX = mx
+                posY = my
+                if (clip.autoOrientToPath) {
+                    rot += ang
+                    autoOrientAngle = ang
+                }
+            }
+        }
+
         var maskProgress = 1f
         var typewriterProgress = 1f
         var trackingProgress = 1f
@@ -176,7 +271,7 @@ object AnimationEvaluator {
                         opacity *= u
                     }
                     AnimationPreset.SCALE_BOUNCE -> {
-                        val bounce = 1f - (1f - u) * kotlin.math.cos(u * Math.PI * 2.5).toFloat() * 0.35f
+                        val bounce = 1f - (1f - u) * cos(u * Math.PI * 2.5).toFloat() * 0.35f
                         val s = (u * 0.7f + 0.3f) * bounce
                         scaleX *= s.coerceAtLeast(0.05f); scaleY *= s.coerceAtLeast(0.05f)
                         opacity *= (u * 1.6f).coerceAtMost(1f)
@@ -200,8 +295,8 @@ object AnimationEvaluator {
             if (clipTimeMs > outStart) {
                 val u = ease(((clipTimeMs - outStart).toFloat() / dur.toFloat()), ref.easing)
                 when (ref.preset) {
-                    AnimationPreset.FADE_OUT -> opacity *= (1f - u)
-                    AnimationPreset.SLIDE_OUT -> {
+                    AnimationPreset.FADE_OUT, AnimationPreset.FADE_IN -> opacity *= (1f - u)
+                    AnimationPreset.SLIDE_OUT, AnimationPreset.SLIDE_IN -> {
                         val delta = u * 0.35f
                         when (ref.slideDirection) {
                             SlideDirection.LEFT -> posX -= delta
@@ -219,9 +314,29 @@ object AnimationEvaluator {
                         val s = 1f + 0.35f * u
                         scaleX *= s; scaleY *= s; opacity *= (1f - u)
                     }
+                    AnimationPreset.POP_IN, AnimationPreset.SCALE_BOUNCE -> {
+                        val s = (1f - u * 0.65f).coerceAtLeast(0.05f)
+                        scaleX *= s; scaleY *= s; opacity *= (1f - u)
+                    }
+                    AnimationPreset.ROTATE_IN -> {
+                        rot += u * 28f
+                        scaleX *= (1f - u * 0.25f).coerceAtLeast(0.05f)
+                        scaleY *= (1f - u * 0.25f).coerceAtLeast(0.05f)
+                        opacity *= (1f - u)
+                    }
+                    AnimationPreset.TYPEWRITER -> typewriterProgress *= (1f - u)
+                    AnimationPreset.TRACKING_REVEAL -> {
+                        trackingProgress *= (1f - u)
+                        opacity *= (1f - u)
+                    }
                     AnimationPreset.WIPE -> wipeProgress *= (1f - u)
                     AnimationPreset.MASK_REVEAL -> maskProgress *= (1f - u)
-                    else -> opacity *= (1f - u)
+                    AnimationPreset.CAMERA_PUSH -> camZoom *= (1f + 0.14f * u)
+                    AnimationPreset.CAMERA_PULL -> camZoom *= (1f - 0.14f * u).coerceAtLeast(0.2f)
+                    AnimationPreset.PARALLAX_REVEAL -> {
+                        parallaxOffset = -u
+                        opacity *= (1f - u)
+                    }
                 }
             }
         }
@@ -233,8 +348,8 @@ object AnimationEvaluator {
             scaleY = scaleY.coerceAtLeast(0.01f),
             rotationDeg = rot,
             opacity = opacity.coerceIn(0f, 1f),
-            anchorX = anchorX,
-            anchorY = anchorY,
+            anchorX = anchorX.coerceIn(0f, 1f),
+            anchorY = anchorY.coerceIn(0f, 1f),
             widthFraction = widthF.coerceAtLeast(0.01f),
             heightFraction = heightF.coerceAtLeast(0.01f),
             blurPx = blurPx.coerceAtLeast(0f),
@@ -244,12 +359,15 @@ object AnimationEvaluator {
             cameraY = camY,
             cameraZoom = camZoom.coerceIn(0.2f, 8f),
             cameraRotationDeg = camRot,
+            flipHorizontal = base.flipHorizontal,
+            flipVertical = base.flipVertical,
             maskProgress = maskProgress.coerceIn(0f, 1f),
             typewriterProgress = typewriterProgress.coerceIn(0f, 1f),
             trackingProgress = trackingProgress.coerceIn(0f, 1f),
             wipeProgress = wipeProgress.coerceIn(0f, 1f),
             parallaxOffset = parallaxOffset,
-            tintColorArgb = tintColor
+            tintColorArgb = tintColor,
+            autoOrientAngleDeg = autoOrientAngle
         )
     }
 

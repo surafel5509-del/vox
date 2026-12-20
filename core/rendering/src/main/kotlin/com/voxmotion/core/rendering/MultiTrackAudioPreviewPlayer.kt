@@ -3,16 +3,22 @@ package com.voxmotion.core.rendering
 import android.content.Context
 import android.net.Uri
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.exoplayer.ExoPlayer
+import com.voxmotion.core.model.AnimationEvaluator
 import com.voxmotion.core.model.ClipPayload
 import com.voxmotion.core.model.DocumentaryProject
 import com.voxmotion.core.model.TimelineEngine
+import com.voxmotion.core.model.TrackType
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
+import kotlin.math.abs
 
 /**
- * Lightweight ExoPlayer pool syncing active voice-over, music, and SFX tracks during
- * interactive timeline preview. Properly released on lifecycle disposal.
+ * Lightweight ExoPlayer pool syncing active voice-over, music, video & SFX tracks during
+ * interactive timeline preview. Respects speed control, audio volume keyframes, fades,
+ * ducking, and cleanly mutes reversed/freeze-frame video clips in live preview (reversed
+ * PCM is synthesized accurately during MP4 export).
  */
 class MultiTrackAudioPreviewPlayer @Inject constructor(
     @ApplicationContext private val context: Context
@@ -24,7 +30,6 @@ class MultiTrackAudioPreviewPlayer @Inject constructor(
         val voActive = TimelineEngine.isVoiceOverActiveAt(project, timeMs)
         val activeIds = active.map { it.second.id }.toSet()
 
-        // Pause inactive tracks without leaking players
         players.keys.filterNot { it in activeIds }.forEach { id ->
             players[id]?.let {
                 if (it.isPlaying) it.pause()
@@ -32,13 +37,17 @@ class MultiTrackAudioPreviewPlayer @Inject constructor(
         }
 
         for ((track, clip) in active) {
+            val videoPayload = clip.payload as? ClipPayload.Video
             val uriString = when (val p = clip.payload) {
                 is ClipPayload.Audio -> p.mediaUri
                 is ClipPayload.Video -> p.mediaUri
                 else -> continue
             }
-            if (clip.audioSettings.isMuted) {
-                players[clip.id]?.volume = 0f
+            if (clip.audioSettings.isMuted || videoPayload?.isFreezeFrame == true || videoPayload?.isReversed == true) {
+                players[clip.id]?.let {
+                    it.volume = 0f
+                    if (it.isPlaying) it.pause()
+                }
                 continue
             }
 
@@ -49,16 +58,22 @@ class MultiTrackAudioPreviewPlayer @Inject constructor(
                 }
             }
 
-            val targetPos = (clip.sourceStartMs + (timeMs - clip.startMs)).coerceAtLeast(0L)
-            if (kotlin.math.abs(player.currentPosition - targetPos) > 180L) {
+            val speed = (videoPayload?.playbackSpeed ?: 1.0f).coerceIn(0.25f, 4.0f)
+            if (abs(player.playbackParameters.speed - speed) > 0.01f) {
+                player.setPlaybackParameters(PlaybackParameters(speed))
+            }
+
+            val relMs = (timeMs - clip.startMs).coerceAtLeast(0L)
+            val targetPos = (clip.sourceStartMs + (relMs * speed).toLong()).coerceAtLeast(0L)
+            if (abs(player.currentPosition - targetPos) > 180L) {
                 player.seekTo(targetPos)
             }
 
-            var vol = track.volume * clip.audioSettings.volume
-            if (clip.audioSettings.duckingEnabled && voActive && track.type != com.voxmotion.core.model.TrackType.VOICE_OVER) {
+            val keyframedVol = AnimationEvaluator.evaluateAudioVolume(clip, relMs)
+            var vol = track.volume * keyframedVol
+            if (clip.audioSettings.duckingEnabled && voActive && track.type != TrackType.VOICE_OVER) {
                 vol *= clip.audioSettings.duckingLevel
             }
-            val relMs = timeMs - clip.startMs
             if (clip.audioSettings.fadeInMs > 0 && relMs < clip.audioSettings.fadeInMs) {
                 vol *= (relMs.toFloat() / clip.audioSettings.fadeInMs).coerceIn(0f, 1f)
             }

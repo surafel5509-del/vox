@@ -21,7 +21,9 @@ enum class AnimatableProperty(val label: String, val defaultValue: Float) {
     CAMERA_X("Camera X", 0.5f),
     CAMERA_Y("Camera Y", 0.5f),
     CAMERA_ZOOM("Camera Zoom", 1f),
-    CAMERA_ROTATION("Camera Rotation (°)", 0f)
+    CAMERA_ROTATION("Camera Rotation (°)", 0f),
+    AUDIO_VOLUME("Audio Volume", 1f),
+    EFFECT_INTENSITY("Effect Intensity", 0.5f)
 }
 
 @Serializable
@@ -40,6 +42,29 @@ data class CubicBezierParams(
     val y1: Float = 0.1f,
     val x2: Float = 0.25f,
     val y2: Float = 1.0f
+)
+
+data class CubicBezierPreset(
+    val label: String,
+    val params: CubicBezierParams
+) {
+    companion object {
+        val presets = listOf(
+            CubicBezierPreset("Smooth", CubicBezierParams(0.25f, 0.10f, 0.25f, 1.00f)),
+            CubicBezierPreset("Snap", CubicBezierParams(0.05f, 0.85f, 0.15f, 1.00f)),
+            CubicBezierPreset("Cinematic", CubicBezierParams(0.65f, 0.00f, 0.35f, 1.00f)),
+            CubicBezierPreset("Sharp In", CubicBezierParams(0.75f, 0.00f, 0.90f, 0.20f)),
+            CubicBezierPreset("Sharp Out", CubicBezierParams(0.10f, 0.80f, 0.25f, 1.00f)),
+            CubicBezierPreset("Overshoot", CubicBezierParams(0.34f, 1.45f, 0.64f, 1.00f))
+        )
+    }
+}
+
+@Serializable
+data class MotionPathPoint(
+    val x: Float,  // normalized 0..1 of canvas width
+    val y: Float,  // normalized 0..1 of canvas height
+    val t: Float   // normalized 0..1 along clip duration
 )
 
 @Serializable
@@ -112,10 +137,13 @@ data class ResolvedTransform(
     val cameraY: Float,
     val cameraZoom: Float,
     val cameraRotationDeg: Float,
+    val flipHorizontal: Boolean = false,
+    val flipVertical: Boolean = false,
     val maskProgress: Float = 1f,        // 0..1 reveal
     val typewriterProgress: Float = 1f,  // 0..1 reveal
     val trackingProgress: Float = 1f,    // 0..1 reveal
     val wipeProgress: Float = 1f,        // 0..1 reveal
     val parallaxOffset: Float = 0f,      // -1..1 offset
-    val tintColorArgb: Long? = null
+    val tintColorArgb: Long? = null,
+    val autoOrientAngleDeg: Float? = null
 )

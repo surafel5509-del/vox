@@ -17,7 +17,7 @@ object ProjectSerializer {
         val project = json.decodeFromString(DocumentaryProject.serializer(), raw)
         require(project.id.isNotBlank()) { "Project ID is blank" }
         require(project.title.isNotBlank()) { "Project title is blank" }
-        // Guarantee all 10 standard tracks exist if older schema omitted any
+        // Guarantee all 12 standard tracks exist if older schema omitted any
         val existingTypes = project.tracks.map { it.type }.toSet()
         val missingTracks = TrackType.visualOrder.filterNot { it in existingTypes }.map { type ->
             TimelineTrack(

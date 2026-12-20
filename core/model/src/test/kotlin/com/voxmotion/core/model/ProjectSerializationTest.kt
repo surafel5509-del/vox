@@ -13,7 +13,7 @@ class ProjectSerializationTest {
         assertEquals(12, DocumentaryTemplatesCatalog.allTemplates.size)
         for (tpl in DocumentaryTemplatesCatalog.allTemplates) {
             val project = DocumentaryTemplatesCatalog.instantiateProject(tpl.id)
-            assertEquals(10, project.tracks.size)
+            assertEquals(12, project.tracks.size)
             assertTrue("Template ${tpl.id} must have clips", project.clipCount > 0)
             val encoded = ProjectSerializer.encode(project)
             val decoded = ProjectSerializer.decode(encoded).getOrThrow()
@@ -22,6 +22,43 @@ class ProjectSerializationTest {
             assertEquals(project.clipCount, decoded.clipCount)
             assertEquals(project.totalDurationMs, decoded.totalDurationMs)
         }
+    }
+
+    @Test
+    fun phase2Features_roundTripAndLegacyDecodeUpgradesTo12Tracks() {
+        var proj = DocumentaryProject(title = "Phase 2 Doc")
+        proj = TimelineEngine.addMarker(proj, 2500L, "Act I")
+        val fxClip = TimelineClip(
+            trackId = "trk_effects",
+            label = "Glitch FX",
+            startMs = 0L,
+            durationMs = 2000L,
+            payload = ClipPayload.EffectOverlay(VisualEffect(type = VisualEffectType.GLITCH, intensity = 0.7f)),
+            motionPath = listOf(MotionPathPoint(0.1f, 0.2f, 0f), MotionPathPoint(0.9f, 0.8f, 1f)),
+            autoOrientToPath = true,
+            isHidden = false
+        )
+        val stkClip = TimelineClip(
+            trackId = "trk_sticker",
+            label = "REC",
+            startMs = 500L,
+            durationMs = 1500L,
+            payload = ClipPayload.Sticker(StickerClipData(kind = StickerKind.REC_BADGE, label = "LIVE"))
+        )
+        proj = TimelineEngine.addClip(proj, "trk_effects", fxClip)
+        proj = TimelineEngine.addClip(proj, "trk_sticker", stkClip)
+        val decoded = ProjectSerializer.decode(ProjectSerializer.encode(proj)).getOrThrow()
+        assertEquals(12, decoded.tracks.size)
+        assertEquals(1, decoded.markers.size)
+        assertEquals("Act I", decoded.markers.first().label)
+        assertEquals(2, decoded.clipCount)
+
+        // Legacy minimal JSON with empty tracks auto-upgrades to 12 tracks
+        val legacyJson = """{"id":"leg_1","title":"Legacy Project","tracks":[]}"""
+        val upgraded = ProjectSerializer.decode(legacyJson).getOrThrow()
+        assertEquals(12, upgraded.tracks.size)
+        assertTrue(upgraded.tracks.any { it.type == TrackType.EFFECTS })
+        assertTrue(upgraded.tracks.any { it.type == TrackType.STICKER })
     }
 
     @Test

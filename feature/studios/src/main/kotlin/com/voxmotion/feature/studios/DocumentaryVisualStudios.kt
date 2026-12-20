@@ -144,7 +144,6 @@ fun MapStudioScreen(
     onBack: () -> Unit,
     viewModel: StudiosViewModel = hiltViewModel()
 ) {
-    val context = LocalContext.current
     LaunchedEffect(projectId) {
         Configuration.getInstance().userAgentValue = "VoxMotionStudioAndroid/1.0"
         viewModel.loadProject(projectId)
@@ -352,24 +351,54 @@ fun TypographyStudioScreen(
     var bgColor by remember { mutableStateOf(0xCC1B1E26L) }
     var accentColor by remember { mutableStateOf(0xFFF4C542L) }
     var outlineWidth by remember { mutableFloatStateOf(0f) }
+    var letterSpacing by remember { mutableFloatStateOf(0.02f) }
+    var lineSpacing by remember { mutableFloatStateOf(1.15f) }
+    var shadowRadius by remember { mutableFloatStateOf(8f) }
+    var boxPadding by remember { mutableFloatStateOf(18f) }
+    var boxCornerRadius by remember { mutableFloatStateOf(10f) }
+    var maxWidthFraction by remember { mutableFloatStateOf(0.85f) }
+    var gradientEnabled by remember { mutableStateOf(false) }
+    var gradStart by remember { mutableStateOf(0xFF6957E8L) }
+    var gradEnd by remember { mutableStateOf(0xFF29A89BL) }
+    var gradAngle by remember { mutableFloatStateOf(0f) }
+    var customFontPath by remember { mutableStateOf<String?>(null) }
     var previewTime by remember { mutableFloatStateOf(0.75f) }
     var counterEnd by remember { mutableStateOf("1945") }
     var durationSec by remember { mutableFloatStateOf(5f) }
 
-    val data = remember(text, preset, animStyle, fontSize, bold, italic, alignment, textColor, bgColor, accentColor, outlineWidth, counterEnd) {
+    val fontPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) viewModel.importCustomFont(uri) { path -> customFontPath = path }
+    }
+
+    val data = remember(
+        text, preset, animStyle, fontSize, bold, italic, alignment, textColor, bgColor, accentColor,
+        outlineWidth, letterSpacing, lineSpacing, shadowRadius, boxPadding, boxCornerRadius,
+        maxWidthFraction, gradientEnabled, gradStart, gradEnd, gradAngle, customFontPath, counterEnd
+    ) {
         TextClipData(
             text = text,
             preset = preset,
+            customFontPath = customFontPath,
             fontSizeSp = fontSize,
             isBold = bold,
             isItalic = italic,
+            letterSpacingEm = letterSpacing,
+            lineSpacingMultiplier = lineSpacing,
             alignment = alignment,
             textColorArgb = textColor,
+            gradientEnabled = gradientEnabled,
+            gradientStartColorArgb = gradStart,
+            gradientEndColorArgb = gradEnd,
+            gradientAngleDeg = gradAngle,
             backgroundColorArgb = bgColor,
-            accentColorArgb = accentColor,
+            backgroundPaddingPx = boxPadding,
+            backgroundCornerRadiusPx = boxCornerRadius,
             outlineWidthPx = outlineWidth,
+            shadowRadiusPx = shadowRadius,
+            accentColorArgb = accentColor,
             animationStyle = animStyle,
-            counterEnd = counterEnd.toDoubleOrNull() ?: 1945.0
+            counterEnd = counterEnd.toDoubleOrNull() ?: 1945.0,
+            maxWidthFraction = maxWidthFraction
         )
     }
 
@@ -398,8 +427,33 @@ fun TypographyStudioScreen(
                         OutlinedTextField(value = counterEnd, onValueChange = { counterEnd = it }, label = { Text("Target number") }, singleLine = true)
                     }
                     VoxLabeledSlider("Font Size", fontSize, "${fontSize.toInt()} sp", { fontSize = it }, valueRange = 16f..96f)
+                    VoxLabeledSlider("Letter Spacing", letterSpacing, String.format("%.2fem", letterSpacing), { letterSpacing = it }, valueRange = -0.05f..0.45f)
+                    VoxLabeledSlider("Line Spacing", lineSpacing, String.format("%.2fx", lineSpacing), { lineSpacing = it }, valueRange = 0.85f..2.2f)
+                    VoxLabeledSlider("Box Wrap Width", maxWidthFraction, "${(maxWidthFraction * 100).toInt()}%", { maxWidthFraction = it }, valueRange = 0.35f..0.96f)
+                    VoxLabeledSlider("Box Padding", boxPadding, "${boxPadding.toInt()} px", { boxPadding = it }, valueRange = 0f..48f)
+                    VoxLabeledSlider("Box Corner", boxCornerRadius, "${boxCornerRadius.toInt()} px", { boxCornerRadius = it }, valueRange = 0f..36f)
                     VoxLabeledSlider("Outline Width", outlineWidth, "${outlineWidth.toInt()} px", { outlineWidth = it }, valueRange = 0f..10f)
+                    VoxLabeledSlider("Drop Shadow", shadowRadius, "${shadowRadius.toInt()} px", { shadowRadius = it }, valueRange = 0f..24f)
                     VoxLabeledSlider("Clip Duration", durationSec, "${durationSec.toInt()}s", { durationSec = it }, valueRange = 2f..15f)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        VoxSecondaryButton(
+                            if (customFontPath == null) "Import Custom Font (.ttf/.otf)" else "Font Loaded ✓",
+                            { fontPicker.launch(arrayOf("*/*")) },
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (customFontPath != null) TextButton(onClick = { customFontPath = null }) { Text("Reset") }
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Gradient Fill Text", style = MaterialTheme.typography.labelLarge)
+                        Switch(checked = gradientEnabled, onCheckedChange = { gradientEnabled = it })
+                    }
+                    if (gradientEnabled) {
+                        Text("Gradient Start", style = MaterialTheme.typography.labelSmall)
+                        VoxColorSwatchRow(gradStart, { gradStart = it })
+                        Text("Gradient End", style = MaterialTheme.typography.labelSmall)
+                        VoxColorSwatchRow(gradEnd, { gradEnd = it })
+                        VoxLabeledSlider("Gradient Angle", gradAngle, "${gradAngle.toInt()}°", { gradAngle = it }, valueRange = 0f..360f)
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(selected = bold, onClick = { bold = !bold }, label = { Text("Bold") })
                         FilterChip(selected = italic, onClick = { italic = !italic }, label = { Text("Italic") })
@@ -570,6 +624,30 @@ fun EvidenceBoardStudioScreen(
                         }, modifier = Modifier.weight(1f))
                     }
                     VoxLabeledSlider("Board Duration", durationSec, "${durationSec.toInt()}s", { durationSec = it }, valueRange = 4f..25f)
+                }
+            }
+            item {
+                VoxCard {
+                    Text("Position & Manage Cards (${items.size})", style = MaterialTheme.typography.titleMedium)
+                    items.toList().forEachIndexed { idx, evItem ->
+                        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text("${idx + 1}. ${evItem.title} (${evItem.kind.label})", style = MaterialTheme.typography.labelLarge)
+                                IconButton(onClick = {
+                                    if (items.size > 1) {
+                                        items.removeAll { it.id == evItem.id }
+                                        connections.removeAll { it.fromItemId == evItem.id || it.toItemId == evItem.id }
+                                    }
+                                }) { Icon(Icons.Rounded.Delete, "Delete card") }
+                            }
+                            VoxLabeledSlider("X Pos", evItem.x, "${(evItem.x * 100).toInt()}%", { nx ->
+                                items[idx] = evItem.copy(x = nx)
+                            }, valueRange = 0.08f..0.92f)
+                            VoxLabeledSlider("Y Pos", evItem.y, "${(evItem.y * 100).toInt()}%", { ny ->
+                                items[idx] = evItem.copy(y = ny)
+                            }, valueRange = 0.12f..0.88f)
+                        }
+                    }
                 }
             }
             item {

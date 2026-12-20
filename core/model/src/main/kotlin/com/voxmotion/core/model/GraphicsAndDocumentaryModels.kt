@@ -31,6 +31,32 @@ data class ShapeClipData(
 )
 
 @Serializable
+enum class StickerKind(val label: String) {
+    PULSE_ARROW("Pulse Arrow"),
+    CIRCLE_CALLOUT("Focus Ring"),
+    REC_BADGE("REC Indicator"),
+    CHECK_BADGE("Verified Check"),
+    ALERT_BADGE("Alert Triangle"),
+    SPARKLE("Sparkle Burst"),
+    LOCATION_PIN("Map Drop Pin"),
+    STAR_BADGE("Star Seal"),
+    CROSS_MARK("Red Cross"),
+    LIGHTNING("Energy Bolt"),
+    PROGRESS_BAR("Progress Line"),
+    QUOTE_CARD("Quote Stamp")
+}
+
+@Serializable
+data class StickerClipData(
+    val kind: StickerKind = StickerKind.CIRCLE_CALLOUT,
+    val primaryColorArgb: Long = 0xFFF4C542,
+    val secondaryColorArgb: Long = 0xFF6957E8,
+    val label: String = "",
+    val animated: Boolean = true,
+    val animationSpeed: Float = 1.0f
+)
+
+@Serializable
 enum class TextAnimationStyle(val label: String) {
     NONE("None"),
     TYPEWRITER("Typewriter"),
@@ -73,6 +99,7 @@ data class TextClipData(
     val text: String,
     val preset: TypographyPreset = TypographyPreset.EDITORIAL_HEADLINE,
     val fontFamily: String = "sans-serif",
+    val customFontPath: String? = null,
     val fontSizeSp: Float = 42f,
     val isBold: Boolean = true,
     val isItalic: Boolean = false,
@@ -80,6 +107,10 @@ data class TextClipData(
     val lineSpacingMultiplier: Float = 1.15f,
     val alignment: TextAlignMode = TextAlignMode.CENTER,
     val textColorArgb: Long = 0xFFFFFFFF,
+    val gradientEnabled: Boolean = false,
+    val gradientStartColorArgb: Long = 0xFF6957E8,
+    val gradientEndColorArgb: Long = 0xFF29A89B,
+    val gradientAngleDeg: Float = 0f,
     val backgroundColorArgb: Long = 0x00000000,
     val backgroundPaddingPx: Float = 18f,
     val backgroundCornerRadiusPx: Float = 10f,
@@ -103,6 +134,8 @@ enum class MaskKind(val label: String) {
     RECTANGLE("Rectangle"),
     ELLIPSE("Circle / Oval"),
     ROUNDED_RECT("Rounded Frame"),
+    LINEAR_SPLIT("Linear Split"),
+    MIRROR_BAND("Mirror Band"),
     POLYGON("Custom Polygon")
 }
 
@@ -131,6 +164,16 @@ data class PhotoAdjustments(
     val blueGain: Float = 1f,
     val maskKind: MaskKind = MaskKind.NONE,
     val maskPolygon: List<NormalizedPoint> = emptyList(),
+    val maskFeatherPx: Float = 0f,
+    val maskInvert: Boolean = false,
+    val maskScale: Float = 1f,
+    val maskCenterX: Float = 0.5f,
+    val maskCenterY: Float = 0.5f,
+    val chromaKeyEnabled: Boolean = false,
+    val chromaKeyColorArgb: Long = 0xFF00D138,
+    val chromaKeySimilarity: Float = 0.28f,
+    val chromaKeySmoothness: Float = 0.12f,
+    val chromaKeySpillSuppression: Float = 0.35f,
     val parallaxEnabled: Boolean = false,
     val foregroundMaskPath: String? = null,
     val foregroundDepthScale: Float = 1.08f,
@@ -355,26 +398,44 @@ data class SubtitleTrackData(
 )
 
 @Serializable
-enum class VisualEffectType(val label: String) {
-    FILM_GRAIN("Film Grain"),
-    VIGNETTE("Vignette"),
-    GAUSSIAN_BLUR("Gaussian Blur"),
-    MOTION_BLUR("Motion Blur"),
-    COLOR_CORRECTION("Color Correction"),
-    BRIGHTNESS("Brightness"),
-    CONTRAST("Contrast"),
-    SATURATION("Saturation"),
-    SEPIA("Sepia"),
-    BLACK_AND_WHITE("Black & White"),
-    SHARPEN("Sharpen"),
-    GLOW("Glow"),
-    DROP_SHADOW("Shadow"),
-    OPACITY("Opacity"),
-    RGB_BALANCE("RGB Adjustments"),
-    MASK("Masking"),
-    CROP("Crop"),
-    IMAGE_OVERLAY("Image Overlay"),
-    TEXTURE_OVERLAY("Texture Overlay")
+enum class EffectCategory(val label: String) {
+    ALL("All"),
+    BASIC("Basic"),
+    COLOR("Color"),
+    GLITCH("Glitch"),
+    RETRO("Retro / VHS"),
+    CINEMATIC("Cinematic"),
+    PARTICLES("Particles & Leaks")
+}
+
+@Serializable
+enum class VisualEffectType(val label: String, val category: EffectCategory) {
+    FILM_GRAIN("Film Grain", EffectCategory.RETRO),
+    VIGNETTE("Vignette", EffectCategory.BASIC),
+    GAUSSIAN_BLUR("Blur", EffectCategory.BASIC),
+    MOTION_BLUR("Motion Blur", EffectCategory.BASIC),
+    COLOR_CORRECTION("Color Grade", EffectCategory.COLOR),
+    BRIGHTNESS("Brightness", EffectCategory.COLOR),
+    CONTRAST("Contrast", EffectCategory.COLOR),
+    SATURATION("Saturation", EffectCategory.COLOR),
+    SEPIA("Sepia", EffectCategory.RETRO),
+    BLACK_AND_WHITE("B&W", EffectCategory.COLOR),
+    SHARPEN("Sharpen", EffectCategory.BASIC),
+    GLOW("Glow", EffectCategory.CINEMATIC),
+    DROP_SHADOW("Shadow", EffectCategory.BASIC),
+    OPACITY("Opacity", EffectCategory.BASIC),
+    RGB_BALANCE("RGB Split Gain", EffectCategory.COLOR),
+    MASK("Masking", EffectCategory.BASIC),
+    CROP("Crop", EffectCategory.BASIC),
+    IMAGE_OVERLAY("Image Overlay", EffectCategory.CINEMATIC),
+    TEXTURE_OVERLAY("Texture Overlay", EffectCategory.RETRO),
+    GLITCH("Glitch", EffectCategory.GLITCH),
+    RGB_SPLIT("RGB Split", EffectCategory.GLITCH),
+    VHS("VHS Retro", EffectCategory.RETRO),
+    FILM_SCRATCH("Film Reel", EffectCategory.RETRO),
+    CINEMATIC("Cinema Look", EffectCategory.CINEMATIC),
+    PARTICLES("Particles", EffectCategory.PARTICLES),
+    LIGHT_LEAKS("Light Leaks", EffectCategory.PARTICLES)
 }
 
 @Serializable
@@ -385,20 +446,25 @@ data class VisualEffect(
     val red: Float = 1f,
     val green: Float = 1f,
     val blue: Float = 1f,
-    val enabled: Boolean = true
+    val paramA: Float = 0.5f,
+    val paramB: Float = 0.5f,
+    val enabled: Boolean = true,
+    val keyframes: List<Keyframe> = emptyList()
 )
 
 @Serializable
 enum class TransitionType(val label: String) {
     CROSS_DISSOLVE("Cross Dissolve"),
-    FADE_TO_BLACK("Fade to Black"),
-    FADE_TO_WHITE("Fade to White"),
+    FADE_TO_BLACK("Fade Black"),
+    FADE_TO_WHITE("Fade White"),
     WIPE_LEFT("Wipe Left"),
     WIPE_RIGHT("Wipe Right"),
-    ZOOM("Zoom Transition"),
-    SLIDE("Slide Transition"),
-    MASK_CIRCLE("Mask Transition"),
-    BLUR("Blur Transition")
+    ZOOM("Zoom"),
+    SLIDE("Slide"),
+    MASK_CIRCLE("Iris Mask"),
+    BLUR("Blur Dissolve"),
+    GLITCH_CUT("Glitch Cut"),
+    LIGHT_FLASH("Light Flash")
 }
 
 @Serializable

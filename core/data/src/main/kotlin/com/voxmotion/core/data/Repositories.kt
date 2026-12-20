@@ -193,6 +193,22 @@ class ProjectRepository @Inject constructor(
         saveProject(p.copy(title = newTitle.trim().ifEmpty { p.title }))
     }
 
+    suspend fun updateProjectSettings(
+        projectId: String,
+        newTitle: String,
+        aspectRatio: ProjectAspectRatio,
+        resolution: VideoResolutionPreset,
+        fps: Int
+    ) = withContext(dispatchers.io) {
+        val p = loadProject(projectId) ?: return@withContext
+        saveProject(
+            p.copy(
+                title = newTitle.trim().ifEmpty { p.title },
+                settings = p.settings.copy(aspectRatio = aspectRatio, resolution = resolution, fps = fps.coerceIn(24, 60))
+            )
+        )
+    }
+
     suspend fun duplicateProject(projectId: String): DocumentaryProject? = withContext(dispatchers.io) {
         val p = loadProject(projectId) ?: return@withContext null
         val copy = p.copy(
@@ -328,6 +344,10 @@ class AssetRepository @Inject constructor(
 
     suspend fun touchLastUsed(assetId: String) = withContext(dispatchers.io) {
         assetDao.touchLastUsed(assetId, System.currentTimeMillis())
+    }
+
+    suspend fun updateFolder(assetId: String, folderName: String) = withContext(dispatchers.io) {
+        assetDao.updateFolder(assetId, folderName.trim().ifEmpty { "All Media" })
     }
 
     suspend fun scanMissingMedia(): Int = withContext(dispatchers.io) {

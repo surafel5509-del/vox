@@ -14,7 +14,8 @@ import java.nio.FloatBuffer
 
 /**
  * OpenGL ES 2.0 shader-based GPU post-processor for documentary visual effects:
- * brightness, contrast, saturation, sepia, grayscale, vignette, film grain, RGB gain.
+ * brightness, contrast, saturation, sepia, grayscale, vignette, film grain, RGB gain,
+ * chromatic aberration (RGB split), and chroma key / green screen alpha removal.
  * Properly manages and releases EGLDisplay, EGLSurface, EGLContext, textures, and programs.
  */
 object GlEffectShaders {
@@ -40,6 +41,11 @@ object GlEffectShaders {
         uniform float uVignette;
         uniform float uFilmGrain;
         uniform float uTimeSeed;
+        uniform float uRgbSplit;
+        uniform float uChromaEnabled;
+        uniform vec3 uChromaColor;
+        uniform float uChromaSimilarity;
+        uniform float uChromaSmoothness;
         uniform vec3 uRgbGain;
 
         float rand(vec2 co) {
@@ -48,7 +54,20 @@ object GlEffectShaders {
 
         void main() {
             vec4 col = texture2D(uTexture, vTexCoord);
-            vec3 rgb = col.rgb * uRgbGain;
+            vec3 rgb = col.rgb;
+            if (uRgbSplit > 0.001) {
+                float off = uRgbSplit * 0.018;
+                float r = texture2D(uTexture, clamp(vTexCoord + vec2(off, 0.0), 0.0, 1.0)).r;
+                float b = texture2D(uTexture, clamp(vTexCoord - vec2(off, 0.0), 0.0, 1.0)).b;
+                rgb = vec3(r, col.g, b);
+            }
+            float alpha = col.a;
+            if (uChromaEnabled > 0.5) {
+                float dist = length(rgb - uChromaColor);
+                float mask = smoothstep(uChromaSimilarity, uChromaSimilarity + max(0.01, uChromaSmoothness), dist);
+                alpha *= mask;
+            }
+            rgb *= uRgbGain;
             rgb += vec3(uBrightness);
             rgb = (rgb - 0.5) * uContrast + 0.5;
 
@@ -73,7 +92,7 @@ object GlEffectShaders {
                 float vig = 1.0 - smoothstep(0.45, 1.05, dist) * uVignette * 0.78;
                 rgb *= vig;
             }
-            gl_FragColor = vec4(clamp(rgb, 0.0, 1.0), col.a);
+            gl_FragColor = vec4(clamp(rgb, 0.0, 1.0), alpha);
         }
     """
 }
@@ -87,6 +106,13 @@ data class GlEffectUniforms(
     val vignette: Float = 0f,
     val filmGrain: Float = 0f,
     val timeSeed: Float = 0f,
+    val rgbSplit: Float = 0f,
+    val chromaEnabled: Boolean = false,
+    val chromaRed: Float = 0f,
+    val chromaGreen: Float = 0.82f,
+    val chromaBlue: Float = 0.22f,
+    val chromaSimilarity: Float = 0.28f,
+    val chromaSmoothness: Float = 0.12f,
     val redGain: Float = 1f,
     val greenGain: Float = 1f,
     val blueGain: Float = 1f
@@ -182,6 +208,16 @@ class EglOffscreenProcessor(private val width: Int, private val height: Int) {
             GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uVignette"), uniforms.vignette)
             GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uFilmGrain"), uniforms.filmGrain)
             GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uTimeSeed"), uniforms.timeSeed)
+            GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uRgbSplit"), uniforms.rgbSplit)
+            GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uChromaEnabled"), if (uniforms.chromaEnabled) 1f else 0f)
+            GLES20.glUniform3f(
+                GLES20.glGetUniformLocation(program, "uChromaColor"),
+                uniforms.chromaRed,
+                uniforms.chromaGreen,
+                uniforms.chromaBlue
+            )
+            GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uChromaSimilarity"), uniforms.chromaSimilarity)
+            GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uChromaSmoothness"), uniforms.chromaSmoothness)
             GLES20.glUniform3f(
                 GLES20.glGetUniformLocation(program, "uRgbGain"),
                 uniforms.redGain,

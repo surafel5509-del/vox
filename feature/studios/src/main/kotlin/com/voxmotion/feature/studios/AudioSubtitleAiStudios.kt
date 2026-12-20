@@ -229,6 +229,41 @@ fun AudioVoiceStudioScreen(
                     )
                 }
             }
+
+            // Built-in Documentary Sound Effects Library (Real 44.1kHz PCM WAV synthesis)
+            item {
+                VoxCard {
+                    Text("Documentary SFX Library (10 Built-In WAV)", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(4.dp))
+                    Text("Synthesized locally in 44.1 kHz 16-bit PCM WAV — preview and drop directly onto the SFX track.", style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.height(8.dp))
+                    viewModel.soundEffectsLibrary.presets.forEach { preset ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(preset.title, style = MaterialTheme.typography.labelLarge)
+                                Text("${preset.category} • ${preset.durationMs}ms — ${preset.description}", style = MaterialTheme.typography.labelSmall)
+                            }
+                            IconButton(onClick = {
+                                viewModel.previewSoundEffectFile(preset) { wav ->
+                                    runCatching {
+                                        previewPlayer?.release()
+                                        previewPlayer = MediaPlayer().apply {
+                                            setDataSource(wav.absolutePath)
+                                            prepare()
+                                            start()
+                                        }
+                                    }
+                                }
+                            }) { Icon(Icons.Rounded.PlayArrow, "Preview SFX") }
+                            TextButton(onClick = { viewModel.addSoundEffectToTimeline(preset, onBack) }) { Text("+ SFX") }
+                        }
+                    }
+                }
+            }
         }
         SnackbarHost(snackbar)
     }
@@ -284,6 +319,26 @@ fun SubtitleStudioScreen(
             }
         }
     }
+    val busy by viewModel.aiBusy.collectAsStateWithLifecycle()
+    val sttAudioLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching {
+                val tmp = java.io.File(context.cacheDir, "stt_input_${System.currentTimeMillis()}.m4a")
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    tmp.outputStream().use { out -> input.copyTo(out) }
+                }
+                viewModel.transcribeAudioForSubtitles(tmp, languageTag) { generated ->
+                    if (generated.isNotEmpty()) {
+                        cues.clear(); cues.addAll(generated)
+                        scope.launch { snackbar.showSnackbar("Transcribed ${generated.size} captions via Whisper STT.") }
+                    }
+                    tmp.delete()
+                }
+            }.onFailure { err ->
+                scope.launch { snackbar.showSnackbar("Could not read audio: ${err.message}") }
+            }
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize().background(VoxColors.BackgroundSecondary)) {
         VoxStudioTopBar(
@@ -305,7 +360,7 @@ fun SubtitleStudioScreen(
                 }
             }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     FilterChip(selected = languageTag == "en", onClick = { languageTag = "en" }, label = { Text("English") })
                     FilterChip(selected = languageTag == "am", onClick = { languageTag = "am" }, label = { Text("አማርኛ") })
                     VoxPillBadge(
@@ -314,6 +369,17 @@ fun SubtitleStudioScreen(
                         contentColor = if (viewModel.sttProvider.isConfigured()) VoxColors.Success else VoxColors.TextSecondary
                     )
                 }
+                Spacer(Modifier.height(6.dp))
+                VoxSecondaryButton(
+                    text = if (busy) "Transcribing..." else "Auto-Transcribe Audio (Whisper STT)",
+                    icon = Icons.Rounded.AutoAwesome,
+                    enabled = !busy,
+                    onClick = {
+                        if (viewModel.sttProvider.isConfigured()) sttAudioLauncher.launch(arrayOf("audio/*"))
+                        else scope.launch { snackbar.showSnackbar("Configure your OpenAI/Whisper API key in Settings first.") }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
             item {
                 VoxCard {

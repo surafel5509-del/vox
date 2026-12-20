@@ -168,6 +168,9 @@ interface AssetDao {
     @Query("UPDATE assets SET lastUsedAtMs = :ts WHERE id = :id")
     suspend fun touchLastUsed(id: String, ts: Long)
 
+    @Query("UPDATE assets SET folderName = :folderName WHERE id = :id")
+    suspend fun updateFolder(id: String, folderName: String)
+
     @Query("DELETE FROM assets WHERE id = :id")
     suspend fun deleteById(id: String)
 }

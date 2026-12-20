@@ -28,6 +28,7 @@ enum class ProjectAspectRatio(val label: String, val ratioWidth: Int, val ratioH
 
 @Serializable
 enum class VideoResolutionPreset(val label: String, val shortSidePx: Int, val recommendedVideoBitrateMbps: Int) {
+    SD_480P("480p SD", 480, 4),
     HD_720P("720p HD", 720, 8),
     FHD_1080P("1080p Full HD", 1080, 16),
     QHD_1440P("1440p 2K", 1440, 28),
@@ -59,19 +60,21 @@ enum class TrackType(
     val defaultZOrder: Int
 ) {
     MAIN_VIDEO("Main Video", false, 1),
-    SECONDARY_VIDEO("Secondary Video", false, 2),
+    SECONDARY_VIDEO("Overlay Video", false, 2),
     IMAGES("Images", false, 3),
     MAPS("Maps", false, 4),
     SHAPES("Shapes & Graphics", false, 5),
-    TEXT("Text", false, 6),
-    SUBTITLES("Subtitles", false, 7),
+    STICKER("Stickers", false, 6),
+    TEXT("Text", false, 7),
+    SUBTITLES("Subtitles", false, 8),
+    EFFECTS("Effects", false, 9),
     VOICE_OVER("Voice-Over", true, 10),
     MUSIC("Music", true, 11),
     SFX("Sound Effects", true, 12);
 
     companion object {
         val visualOrder: List<TrackType> = listOf(
-            MAIN_VIDEO, SECONDARY_VIDEO, IMAGES, MAPS, SHAPES, TEXT, SUBTITLES,
+            MAIN_VIDEO, SECONDARY_VIDEO, IMAGES, MAPS, SHAPES, STICKER, TEXT, SUBTITLES, EFFECTS,
             VOICE_OVER, MUSIC, SFX
         )
     }
@@ -139,7 +142,9 @@ data class ClipTransform(
     val anchorX: Float = 0.5f,
     val anchorY: Float = 0.5f,
     val widthFraction: Float = 1.0f,
-    val heightFraction: Float = 1.0f
+    val heightFraction: Float = 1.0f,
+    val flipHorizontal: Boolean = false,
+    val flipVertical: Boolean = false
 )
 
 @Serializable
@@ -151,6 +156,9 @@ sealed interface ClipPayload {
         val mediaUri: String,
         val playbackSpeed: Float = 1.0f,
         val keepAudioPitch: Boolean = true,
+        val isReversed: Boolean = false,
+        val isFreezeFrame: Boolean = false,
+        val freezeAtSourceMs: Long = 0L,
         val adjustments: PhotoAdjustments = PhotoAdjustments()
     ) : ClipPayload
 
@@ -172,6 +180,18 @@ sealed interface ClipPayload {
     @SerialName("shape")
     data class Shape(
         val data: ShapeClipData
+    ) : ClipPayload
+
+    @Serializable
+    @SerialName("sticker")
+    data class Sticker(
+        val data: StickerClipData
+    ) : ClipPayload
+
+    @Serializable
+    @SerialName("effect_overlay")
+    data class EffectOverlay(
+        val effect: VisualEffect
     ) : ClipPayload
 
     @Serializable
@@ -208,6 +228,14 @@ sealed interface ClipPayload {
 }
 
 @Serializable
+data class TimelineMarker(
+    val id: String = newId("mkr"),
+    val timeMs: Long,
+    val label: String = "Marker",
+    val colorArgb: Long = 0xFFF4C542
+)
+
+@Serializable
 data class TimelineClip(
     val id: String = newId("clp"),
     val trackId: String,
@@ -219,13 +247,16 @@ data class TimelineClip(
     val transform: ClipTransform = ClipTransform(),
     val payload: ClipPayload,
     val keyframes: List<KeyframeTrack> = emptyList(),
+    val motionPath: List<MotionPathPoint> = emptyList(),
+    val autoOrientToPath: Boolean = false,
     val presetIn: AnimationPresetRef? = null,
     val presetOut: AnimationPresetRef? = null,
     val effects: List<VisualEffect> = emptyList(),
     val transitionIn: TransitionSpec? = null,
     val transitionOut: TransitionSpec? = null,
     val audioSettings: AudioClipSettings = AudioClipSettings(),
-    val isLocked: Boolean = false
+    val isLocked: Boolean = false,
+    val isHidden: Boolean = false
 ) {
     val endMs: Long get() = startMs + durationMs
 }
@@ -254,6 +285,7 @@ data class DocumentaryProject(
     val thumbnailPath: String? = null,
     val settings: ProjectSettings = ProjectSettings(),
     val tracks: List<TimelineTrack> = defaultTracks(),
+    val markers: List<TimelineMarker> = emptyList(),
     val storyboard: List<StoryboardScene> = emptyList(),
     val createdAtMs: Long = System.currentTimeMillis(),
     val updatedAtMs: Long = System.currentTimeMillis(),
@@ -320,11 +352,14 @@ enum class ExportStatus {
 @Serializable
 data class ExportConfig(
     val resolution: VideoResolutionPreset = VideoResolutionPreset.FHD_1080P,
+    val aspectRatioOverride: ProjectAspectRatio? = null,
     val fps: Int = 30,
     val videoCodec: VideoCodec = VideoCodec.H264,
     val audioCodec: AudioCodec = AudioCodec.AAC,
     val videoBitrateMbps: Int = 16,
     val audioBitrateKbps: Int = 192,
+    val audioSampleRateHz: Int = 48_000,
+    val audioChannels: Int = 2,
     val burnSubtitles: Boolean = true,
     val saveToGallery: Boolean = true,
     val outputFileName: String = "voxmotion_export.mp4"
@@ -345,6 +380,7 @@ data class ExportJob(
     val galleryUri: String? = null,
     val outputSizeBytes: Long = 0L,
     val durationMs: Long = 0L,
+    val encoderUsed: String? = null,
     val errorMessage: String? = null,
     val createdAtMs: Long = System.currentTimeMillis(),
     val completedAtMs: Long? = null
@@ -358,7 +394,11 @@ data class DeviceCapabilities(
     val maxVideoHeight: Int = 1080,
     val maxFpsAt1080p: Int = 60,
     val maxFpsAt4k: Int = 30,
-    val supportedResolutions: List<VideoResolutionPreset> = listOf(VideoResolutionPreset.HD_720P, VideoResolutionPreset.FHD_1080P),
+    val supportedResolutions: List<VideoResolutionPreset> = listOf(
+        VideoResolutionPreset.SD_480P,
+        VideoResolutionPreset.HD_720P,
+        VideoResolutionPreset.FHD_1080P
+    ),
     val supportedFps: List<Int> = listOf(24, 25, 30, 50, 60),
     val availableRamMb: Long = 2048L,
     val availableStorageMb: Long = 4096L,

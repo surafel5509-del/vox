@@ -1,21 +1,24 @@
 package com.voxmotion.feature.editor
 
 import android.graphics.Bitmap
-import android.graphics.Canvas as AndroidCanvas
+import android.graphics.Canvas
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -27,78 +30,72 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.Redo
-import androidx.compose.material.icons.automirrored.rounded.Undo
-import androidx.compose.material.icons.automirrored.rounded.VolumeOff
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Animation
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.ClosedCaption
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.ContentCut
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.FactCheck
-import androidx.compose.material.icons.rounded.FilterBAndW
-import androidx.compose.material.icons.rounded.Fullscreen
-import androidx.compose.material.icons.rounded.FullscreenExit
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.LockOpen
-import androidx.compose.material.icons.rounded.GridOn
-import androidx.compose.material.icons.rounded.Map
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PhotoFilter
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material.icons.rounded.TextFields
-import androidx.compose.material.icons.rounded.Timeline
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material.icons.rounded.ZoomIn
-import androidx.compose.material.icons.rounded.ZoomOut
-import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.Redo
+import androidx.compose.material.icons.automirrored.outlined.Undo
+import androidx.compose.material.icons.outlined.Animation
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.BookmarkAdd
+import androidx.compose.material.icons.outlined.CheckBox
+import androidx.compose.material.icons.outlined.ClosedCaption
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.ContentCut
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.EmojiEmotions
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.FilterBAndW
+import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.GridOn
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.CenterFocusStrong
+import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.outlined.NavigateBefore
+import androidx.compose.material.icons.outlined.NavigateNext
+import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.SkipNext
+import androidx.compose.material.icons.outlined.SkipPrevious
+import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material.icons.outlined.SwapHoriz
+import androidx.compose.material.icons.outlined.TextFields
+import androidx.compose.material.icons.outlined.Timeline
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.outlined.VolumeOff
+import androidx.compose.material.icons.outlined.VolumeUp
+import androidx.compose.material.icons.outlined.ZoomIn
+import androidx.compose.material.icons.outlined.ZoomOut
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -110,38 +107,17 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.voxmotion.core.common.TimecodeFormatter
-import com.voxmotion.core.design.VoxCard
 import com.voxmotion.core.design.VoxColors
-import com.voxmotion.core.design.VoxLabeledSlider
-import com.voxmotion.core.design.VoxPillBadge
-import com.voxmotion.core.design.VoxPrimaryButton
-import com.voxmotion.core.design.VoxRadii
-import com.voxmotion.core.design.VoxSecondaryButton
-import com.voxmotion.core.design.VoxSpacing
-import com.voxmotion.core.model.AnimatableProperty
-import com.voxmotion.core.model.AnimationPreset
-import com.voxmotion.core.model.AnimationPresetRef
 import com.voxmotion.core.model.AssetKind
-import com.voxmotion.core.model.CubicBezierParams
-import com.voxmotion.core.model.DocumentaryProject
-import com.voxmotion.core.model.EasingType
-import com.voxmotion.core.model.PreviewQuality
-import com.voxmotion.core.model.ProjectAspectRatio
-import com.voxmotion.core.model.ShapeKind
 import com.voxmotion.core.model.TimelineClip
+import com.voxmotion.core.model.TimelineEngine
 import com.voxmotion.core.model.TimelineTrack
 import com.voxmotion.core.model.TrackType
-import com.voxmotion.core.model.TransitionSpec
-import com.voxmotion.core.model.TransitionType
-import com.voxmotion.core.model.VisualEffectType
 import com.voxmotion.core.rendering.CompositionFrameRenderer
+import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
-private enum class EditorSheet { NONE, ADD, STUDIO, INSPECTOR, ANIMATE, EFFECTS, TRANSITIONS }
-
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditorScreen(
     projectId: String,
@@ -150,912 +126,617 @@ fun EditorScreen(
     onOpenStudio: (projectId: String, studioKey: String) -> Unit,
     viewModel: EditorViewModel = hiltViewModel()
 ) {
-    LaunchedEffect(projectId) { viewModel.loadProject(projectId) }
-    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner, projectId) {
-        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
-                viewModel.reloadFromDisk(projectId)
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-    val project by viewModel.project.collectAsStateWithLifecycle()
-    val playheadMs by viewModel.playheadMs.collectAsStateWithLifecycle()
-    val isPlaying by viewModel.isPlaying.collectAsStateWithLifecycle()
-    val selectedClipId by viewModel.selectedClipId.collectAsStateWithLifecycle()
-    val saveStatus by viewModel.saveStatus.collectAsStateWithLifecycle()
-    val canUndo by viewModel.canUndo.collectAsStateWithLifecycle()
-    val canRedo by viewModel.canRedo.collectAsStateWithLifecycle()
-    val waveforms by viewModel.waveforms.collectAsStateWithLifecycle()
-    val assets by viewModel.assets.collectAsStateWithLifecycle()
-    val prefs by viewModel.prefs.collectAsStateWithLifecycle()
-
+    val state by viewModel.uiState.collectAsState()
     val context = LocalContext.current
-    val renderer = remember { CompositionFrameRenderer(context) }
+    val renderer = remember(context) { CompositionFrameRenderer(context) }
+
     DisposableEffect(Unit) {
         onDispose {
+            viewModel.saveNow(markCleanExit = false)
             renderer.release()
-            viewModel.markCleanExit()
         }
     }
 
-    var activeSheet by remember { mutableStateOf(EditorSheet.NONE) }
-    var isFullscreen by remember { mutableStateOf(false) }
-    var settingsMenuOpen by remember { mutableStateOf(false) }
-    var zoomPxPerSec by remember { mutableFloatStateOf(72f) }
-
-    val proj = project ?: return Box(
-        modifier = Modifier.fillMaxSize().background(VoxColors.BackgroundPrimary),
-        contentAlignment = Alignment.Center
-    ) { Text("Loading documentary...", style = MaterialTheme.typography.titleMedium) }
-
-    val selectedClip = selectedClipId?.let { proj.findClip(it)?.second }
-
-    // Render live composition frame deterministically through the shared engine
-    val previewScale = prefs.previewQuality.scaleFactor
-    val renderW = (proj.settings.aspectRatio.ratioWidth * 48 * previewScale * 1.6f).toInt().coerceIn(320, 1280)
-    val renderH = (proj.settings.aspectRatio.ratioHeight * 48 * previewScale * 1.6f).toInt().coerceIn(240, 1280)
-    val frameBitmap = remember(proj, playheadMs, renderW, renderH, prefs.showSafeAreaGuides) {
-        val bmp = Bitmap.createBitmap(renderW, renderH, Bitmap.Config.ARGB_8888)
-        renderer.renderFrame(
-            canvas = AndroidCanvas(bmp),
-            project = proj,
-            timeMs = playheadMs,
-            width = renderW,
-            height = renderH,
-            showSafeGuides = prefs.showSafeAreaGuides,
-            burnSubtitles = true,
-            isExportMode = false
-        )
-        bmp
+    LaunchedEffect(state.statusBanner) {
+        if (state.statusBanner != null) {
+            delay(2200L)
+            viewModel.clearBanner()
+        }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(VoxColors.BackgroundPrimary)
-    ) {
-        // Editor Top Bar
-        Surface(color = VoxColors.BackgroundPrimary, shadowElevation = 1.dp) {
-            Row(
+    val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { viewModel.importMediaUri(it, AssetKind.VIDEO) }
+    }
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { viewModel.importMediaUri(it, AssetKind.IMAGE) }
+    }
+    val audioPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { viewModel.importMediaUri(it, AssetKind.AUDIO) }
+    }
+
+    val project = state.project
+    if (state.isLoading || project == null) {
+        Box(Modifier.fillMaxSize().background(VoxColors.BackgroundPrimary), contentAlignment = Alignment.Center) {
+            if (state.error != null) Text(state.error ?: "Error", color = VoxColors.Danger)
+            else CircularProgressIndicator(color = VoxColors.AccentPrimary)
+        }
+        return
+    }
+
+    val aspectRatio = (project.settings.aspectRatio.ratioWidth.toFloat() / project.settings.aspectRatio.ratioHeight.toFloat()).coerceIn(0.45f, 2.2f)
+    val previewW = remember(aspectRatio) { if (aspectRatio >= 1f) 640 else (640f * aspectRatio).roundToInt().coerceAtLeast(240) }
+    val previewH = remember(aspectRatio) { if (aspectRatio >= 1f) (640f / aspectRatio).roundToInt().coerceAtLeast(240) else 640 }
+    val previewBitmap = remember(previewW, previewH) { Bitmap.createBitmap(previewW, previewH, Bitmap.Config.ARGB_8888) }
+    val previewCanvas = remember(previewBitmap) { Canvas(previewBitmap) }
+    DisposableEffect(previewBitmap) {
+        onDispose { if (!previewBitmap.isRecycled) previewBitmap.recycle() }
+    }
+
+    // Render live composition into reusable Bitmap whenever project/playhead/guides change
+    val frameImage = remember(project, state.playheadMs, state.showSafeGuides, previewBitmap) {
+        if (!previewBitmap.isRecycled) {
+            renderer.renderFrame(
+                canvas = previewCanvas,
+                project = project,
+                timeMs = state.playheadMs,
+                width = previewW,
+                height = previewH,
+                showSafeGuides = state.showSafeGuides
+            )
+        }
+        previewBitmap.asImageBitmap()
+    }
+
+    Column(modifier = Modifier.fillMaxSize().background(VoxColors.BackgroundPrimary)) {
+        // ---- Top Toolbar ----
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .background(VoxColors.BackgroundPrimary)
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = { viewModel.saveNow(markCleanExit = true); onBack() }) {
+                Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back", tint = VoxColors.TextPrimary)
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(project.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    "${project.settings.aspectRatio.label} • ${project.settings.resolution.label} • ${project.settings.fps}fps",
+                    fontSize = 10.sp,
+                    color = VoxColors.TextSecondary
+                )
+            }
+            IconButton(onClick = viewModel::undo, enabled = state.canUndo) {
+                Icon(Icons.AutoMirrored.Outlined.Undo, "Undo", tint = if (state.canUndo) VoxColors.TextPrimary else VoxColors.TextMuted)
+            }
+            IconButton(onClick = viewModel::redo, enabled = state.canRedo) {
+                Icon(Icons.AutoMirrored.Outlined.Redo, "Redo", tint = if (state.canRedo) VoxColors.TextPrimary else VoxColors.TextMuted)
+            }
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = VoxColors.AccentPrimary,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(end = 6.dp)
+                    .clickable {
+                        viewModel.saveNow(markCleanExit = false)
+                        onExport(project.id)
+                    }
             ) {
-                IconButton(onClick = { viewModel.markCleanExit(); onBack() }) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back")
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(proj.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(
-                        "$saveStatus • ${proj.settings.aspectRatio.label} • ${proj.settings.fps}fps",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = VoxColors.TextSecondary
-                    )
-                }
-                IconButton(onClick = viewModel::undo, enabled = canUndo) {
-                    Icon(Icons.AutoMirrored.Rounded.Undo, "Undo", tint = if (canUndo) VoxColors.TextPrimary else VoxColors.TextMuted)
-                }
-                IconButton(onClick = viewModel::redo, enabled = canRedo) {
-                    Icon(Icons.AutoMirrored.Rounded.Redo, "Redo", tint = if (canRedo) VoxColors.TextPrimary else VoxColors.TextMuted)
-                }
-                Box {
-                    IconButton(onClick = { settingsMenuOpen = true }) {
-                        Icon(Icons.Rounded.Tune, "Preview Settings")
-                    }
-                    DropdownMenu(expanded = settingsMenuOpen, onDismissRequest = { settingsMenuOpen = false }) {
-                        ProjectAspectRatio.entries.forEach { ratio ->
-                            DropdownMenuItem(
-                                text = { Text("Ratio: ${ratio.label}") },
-                                onClick = { viewModel.setAspectRatio(ratio); settingsMenuOpen = false }
-                            )
-                        }
-                        PreviewQuality.entries.forEach { q ->
-                            DropdownMenuItem(
-                                text = { Text("Preview: ${q.label}") },
-                                onClick = { viewModel.setPreviewQuality(q); settingsMenuOpen = false }
-                            )
-                        }
-                        DropdownMenuItem(
-                            text = { Text(if (prefs.darkEditingCanvas) "Light Canvas Backdrop" else "Dark Canvas Backdrop") },
-                            onClick = { viewModel.toggleDarkCanvas(); settingsMenuOpen = false }
-                        )
-                        DropdownMenuItem(
-                            text = { Text(if (prefs.showSafeAreaGuides) "Hide Safe Guides" else "Show Safe Guides") },
-                            onClick = { viewModel.toggleSafeGuides(); settingsMenuOpen = false }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Save Version Snapshot") },
-                            onClick = { viewModel.saveNow("Manual checkpoint"); settingsMenuOpen = false }
-                        )
-                    }
-                }
-                Button(
-                    onClick = { viewModel.saveNow("Pre-export"); onExport(proj.id) },
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                    shape = RoundedCornerShape(VoxRadii.Sm),
-                    modifier = Modifier.padding(end = 6.dp).height(34.dp)
-                ) {
-                    Icon(Icons.Rounded.Download, null, modifier = Modifier.size(16.dp))
+                Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.FileDownload, null, tint = Color.White, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Export", fontSize = 12.sp)
+                    Text("Export", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
+        HorizontalDivider(color = VoxColors.Divider)
 
-        // Real-Time Preview Stage
-        val canvasBg = if (prefs.darkEditingCanvas) VoxColors.CanvasDark else VoxColors.CanvasLight
+        // ---- Preview Stage ----
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(if (isFullscreen) 1f else 0.44f)
-                .background(canvasBg)
-                .padding(VoxSpacing.Sm),
+                .weight(if (state.activePanel == EditorPanelTab.NONE) 0.44f else 0.34f)
+                .background(if (state.darkCanvas) VoxColors.CanvasDark else VoxColors.CanvasLight)
+                .padding(8.dp),
             contentAlignment = Alignment.Center
         ) {
-            val ar = proj.settings.aspectRatio.let { it.ratioWidth.toFloat() / it.ratioHeight.toFloat() }
             Box(
                 modifier = Modifier
-                    .aspectRatio(ar.coerceIn(0.45f, 2.2f))
+                    .fillMaxHeight()
+                    .aspectRatio(aspectRatio, matchHeightConstraintsFirst = true)
                     .clip(RoundedCornerShape(6.dp))
-                    .border(
-                        width = if (selectedClip != null) 1.5.dp else 1.dp,
-                        color = if (selectedClip != null) VoxColors.AccentPrimary.copy(alpha = 0.7f) else Color.White.copy(alpha = 0.14f),
-                        shape = RoundedCornerShape(6.dp)
-                    )
-                    .pointerInput(selectedClip?.id) {
-                        if (selectedClip != null) {
-                            detectDragGestures { change, drag ->
-                                change.consume()
-                                val dx = drag.x / size.width.toFloat()
-                                val dy = drag.y / size.height.toFloat()
-                                viewModel.updateSelectedTransform(recordHistory = false) { t ->
-                                    t.copy(
-                                        positionX = (t.positionX + dx).coerceIn(0.05f, 0.95f),
-                                        positionY = (t.positionY + dy).coerceIn(0.05f, 0.95f)
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    .border(1.dp, Color(0x44FFFFFF), RoundedCornerShape(6.dp))
             ) {
                 Image(
-                    bitmap = frameBitmap.asImageBitmap(),
-                    contentDescription = "Composition Preview",
-                    contentScale = ContentScale.FillBounds,
+                    bitmap = frameImage,
+                    contentDescription = "Live preview frame",
+                    contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize()
                 )
             }
-            IconButton(
-                onClick = { isFullscreen = !isFullscreen },
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .background(Color.Black.copy(alpha = 0.45f), CircleShape)
-                    .size(34.dp)
+
+            // Status toast pill
+            state.statusBanner?.let { msg ->
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color(0xE0202124),
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 6.dp)
+                ) {
+                    Text(msg, color = Color.White, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+                }
+            }
+
+            // Compact canvas toggles (safe guides & light/dark backdrop)
+            Row(
+                modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Icon(
-                    if (isFullscreen) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen,
-                    "Toggle Fullscreen",
-                    tint = Color.White,
-                    modifier = Modifier.size(18.dp)
-                )
+                IconButton(onClick = viewModel::toggleSafeGuides, modifier = Modifier.size(30.dp)) {
+                    Icon(Icons.Outlined.GridOn, "Safe guides", tint = if (state.showSafeGuides) VoxColors.AccentPrimary else Color.White.copy(alpha = 0.72f), modifier = Modifier.size(16.dp))
+                }
+                IconButton(onClick = viewModel::toggleDarkCanvas, modifier = Modifier.size(30.dp)) {
+                    Icon(Icons.Outlined.FilterBAndW, "Canvas theme", tint = Color.White.copy(alpha = 0.72f), modifier = Modifier.size(16.dp))
+                }
             }
         }
 
-        // Transport Controls Bar
-        Surface(color = VoxColors.BackgroundPrimary) {
+        // ---- Transport Bar + CapCut Keyframe Diamond Control ----
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(42.dp)
+                .background(VoxColors.BackgroundSecondary)
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "${TimecodeFormatter.formatTimecode(state.playheadMs, project.settings.fps)} / ${TimecodeFormatter.formatDurationShort(project.totalDurationMs)}",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = VoxColors.TextPrimary
+            )
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick = { viewModel.stepFrames(-1) }, modifier = Modifier.size(32.dp)) {
+                Icon(Icons.Outlined.SkipPrevious, "Prev frame", modifier = Modifier.size(18.dp))
+            }
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(VoxColors.AccentPrimary)
+                    .clickable(onClick = viewModel::togglePlayback),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(if (state.isPlaying) Icons.Outlined.Pause else Icons.Outlined.PlayArrow, "Play/Pause", tint = Color.White, modifier = Modifier.size(20.dp))
+            }
+            IconButton(onClick = { viewModel.stepFrames(1) }, modifier = Modifier.size(32.dp)) {
+                Icon(Icons.Outlined.SkipNext, "Next frame", modifier = Modifier.size(18.dp))
+            }
+            Spacer(Modifier.weight(1f))
+
+            // CapCut-style quick Keyframe diamond cluster right on transport bar!
+            val selClip = state.selectedClip
+            if (selClip != null) {
+                val relMs = (state.playheadMs - selClip.startMs).coerceIn(0L, selClip.durationMs)
+                val hasKf = TimelineEngine.hasKeyframeNear(selClip, state.activeKeyframeProp, relMs)
+                IconButton(onClick = { viewModel.jumpToPrevKeyframe(state.activeKeyframeProp) }, modifier = Modifier.size(26.dp)) {
+                    Icon(Icons.Outlined.NavigateBefore, "Prev KF", tint = VoxColors.TextSecondary, modifier = Modifier.size(16.dp))
+                }
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(if (hasKf) VoxColors.AccentPrimary else VoxColors.AccentPrimarySoft)
+                        .clickable { viewModel.toggleKeyframeAtPlayhead(state.activeKeyframeProp) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    DiamondMark(
+                        filled = hasKf,
+                        color = if (hasKf) Color.White else VoxColors.AccentPrimary,
+                        sizeDp = 11
+                    )
+                }
+                IconButton(onClick = { viewModel.jumpToNextKeyframe(state.activeKeyframeProp) }, modifier = Modifier.size(26.dp)) {
+                    Icon(Icons.Outlined.NavigateNext, "Next KF", tint = VoxColors.TextSecondary, modifier = Modifier.size(16.dp))
+                }
+            }
+        }
+        HorizontalDivider(color = VoxColors.Divider)
+
+        // ---- Multi-Select Batch Action Bar ----
+        if (state.multiSelectMode) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .background(VoxColors.AccentPrimarySoft)
                     .padding(horizontal = 10.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Text(
-                    "${TimecodeFormatter.formatTimecode(playheadMs, proj.settings.fps)} / ${TimecodeFormatter.formatTimecode(proj.totalDurationMs, proj.settings.fps)}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = VoxColors.TextPrimary
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { viewModel.seekTo(0L) }, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.Rounded.SkipPrevious, "Start")
-                    }
-                    IconButton(onClick = { viewModel.stepFrame(-1) }, modifier = Modifier.size(32.dp)) {
-                        Text("‹", fontSize = 22.sp, color = VoxColors.TextPrimary)
-                    }
-                    IconButton(
-                        onClick = viewModel::togglePlayback,
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(VoxColors.AccentPrimary)
-                    ) {
-                        Icon(
-                            if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            "Play/Pause",
-                            tint = Color.White
-                        )
-                    }
-                    IconButton(onClick = { viewModel.stepFrame(1) }, modifier = Modifier.size(32.dp)) {
-                        Text("›", fontSize = 22.sp, color = VoxColors.TextPrimary)
-                    }
-                    IconButton(onClick = { viewModel.seekTo(proj.totalDurationMs) }, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.Rounded.SkipNext, "End")
-                    }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { zoomPxPerSec = (zoomPxPerSec * 0.75f).coerceIn(28f, 220f) }, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Rounded.ZoomOut, "Zoom Out", modifier = Modifier.size(18.dp))
-                    }
-                    IconButton(onClick = { zoomPxPerSec = (zoomPxPerSec * 1.3f).coerceIn(28f, 220f) }, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Rounded.ZoomIn, "Zoom In", modifier = Modifier.size(18.dp))
-                    }
-                    IconButton(onClick = viewModel::toggleSnap, modifier = Modifier.size(32.dp)) {
-                        Icon(
-                            Icons.Rounded.GridOn,
-                            "Snap",
-                            tint = if (proj.settings.snappingEnabled) VoxColors.AccentPrimary else VoxColors.TextMuted,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
+                Text("${state.selectedClipIds.size} selected", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = VoxColors.AccentPrimary, modifier = Modifier.weight(1f))
+                TextButton(onClick = { viewModel.nudgeSelectedClips(-200L) }) { Text("-0.2s", fontSize = 11.sp) }
+                TextButton(onClick = { viewModel.nudgeSelectedClips(200L) }) { Text("+0.2s", fontSize = 11.sp) }
+                IconButton(onClick = viewModel::copySelectedClips, modifier = Modifier.size(28.dp)) { Icon(Icons.Outlined.ContentCopy, "Copy", Modifier.size(16.dp)) }
+                IconButton(onClick = viewModel::deleteSelectedClip, modifier = Modifier.size(28.dp)) { Icon(Icons.Outlined.Delete, "Delete", tint = VoxColors.Danger, Modifier.size(16.dp)) }
+                TextButton(onClick = viewModel::clearSelection) { Text("Done", fontSize = 11.sp) }
             }
         }
 
-        // Multitrack Timeline Area
-        if (!isFullscreen) {
-            MultiTrackTimeline(
-                project = proj,
-                playheadMs = playheadMs,
-                selectedClipId = selectedClipId,
-                zoomPxPerSec = zoomPxPerSec,
-                waveforms = waveforms,
-                onSeek = viewModel::seekTo,
-                onSelectClip = viewModel::selectClip,
-                onMoveClip = { id, ms -> viewModel.moveClip(id, ms, recordHistory = false) },
-                onTrimStart = viewModel::trimStart,
-                onTrimEnd = viewModel::trimEnd,
-                onToggleLock = viewModel::toggleTrackLock,
-                onToggleHidden = viewModel::toggleTrackHidden,
-                onToggleMuted = viewModel::toggleTrackMuted,
-                modifier = Modifier.weight(0.56f)
-            )
+        // ---- Timeline Controls Strip ----
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(32.dp)
+                .background(VoxColors.TimelineBackground)
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            IconButton(onClick = viewModel::toggleSnapping, modifier = Modifier.size(28.dp)) {
+                Icon(Icons.Outlined.CenterFocusStrong, "Snap", tint = if (state.snappingEnabled) VoxColors.AccentPrimary else VoxColors.TextMuted, modifier = Modifier.size(16.dp))
+            }
+            IconButton(onClick = viewModel::toggleMultiSelectMode, modifier = Modifier.size(28.dp)) {
+                Icon(Icons.Outlined.CheckBox, "Multi-select", tint = if (state.multiSelectMode) VoxColors.AccentPrimary else VoxColors.TextMuted, modifier = Modifier.size(16.dp))
+            }
+            IconButton(onClick = { viewModel.addMarkerAtPlayhead("Marker") }, modifier = Modifier.size(28.dp)) {
+                Icon(Icons.Outlined.BookmarkAdd, "Add marker", tint = VoxColors.Warning, modifier = Modifier.size(16.dp))
+            }
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick = { viewModel.setZoom(state.pixelsPerSecond * 0.78f) }, modifier = Modifier.size(26.dp)) {
+                Icon(Icons.Outlined.ZoomOut, "Zoom out", modifier = Modifier.size(16.dp))
+            }
+            Text("${state.pixelsPerSecond.toInt()}px/s", fontSize = 10.sp, color = VoxColors.TextSecondary)
+            IconButton(onClick = { viewModel.setZoom(state.pixelsPerSecond * 1.28f) }, modifier = Modifier.size(26.dp)) {
+                Icon(Icons.Outlined.ZoomIn, "Zoom in", modifier = Modifier.size(16.dp))
+            }
         }
 
-        // Bottom Editing Toolbar
-        Surface(color = VoxColors.BackgroundPrimary, shadowElevation = 4.dp) {
-            LazyRow(
+        // ---- Multi-Track Timeline (Pinch-to-Zoom + Markers + Keyframe Diamonds) ----
+        val hScroll = rememberScrollState()
+        val vScroll = rememberScrollState()
+        val density = LocalDensity.current
+        val pxPerMs = state.pixelsPerSecond / 1000f
+        val timelineDurationMs = maxOf(project.totalDurationMs + 8_000L, 25_000L)
+        val totalTimelineWidthDp = with(density) { (timelineDurationMs * pxPerMs).toDp() }
+        val sortedTracks = remember(project.tracks) { project.tracks.sortedBy { it.zOrder } }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(if (state.activePanel == EditorPanelTab.NONE) 0.44f else 0.28f)
+                .background(VoxColors.TimelineBackground)
+                .pointerInput(Unit) {
+                    detectTransformGestures { _, _, zoom, _ ->
+                        if (zoom != 1f) viewModel.setZoom(state.pixelsPerSecond * zoom)
+                    }
+                }
+        ) {
+            // Track Headers
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    .width(78.dp)
+                    .fillMaxHeight()
+                    .background(VoxColors.BackgroundSecondary)
+                    .verticalScroll(vScroll)
             ) {
-                item { ToolButton(Icons.Rounded.Add, "Add", VoxColors.AccentPrimary) { activeSheet = EditorSheet.ADD } }
-                item { ToolButton(Icons.Rounded.AutoAwesome, "Studios", VoxColors.AccentSecondary) { activeSheet = EditorSheet.STUDIO } }
-                item { ToolButton(Icons.Rounded.ContentCut, "Split", enabled = selectedClip != null) { viewModel.splitSelected() } }
-                item { ToolButton(Icons.Rounded.ContentCopy, "Dup", enabled = selectedClip != null) { viewModel.duplicateSelected() } }
-                item { ToolButton(Icons.Rounded.Tune, "Props", enabled = selectedClip != null) { activeSheet = EditorSheet.INSPECTOR } }
-                item { ToolButton(Icons.Rounded.Animation, "Animate", enabled = selectedClip != null) { activeSheet = EditorSheet.ANIMATE } }
-                item { ToolButton(Icons.Rounded.FilterBAndW, "Effects", enabled = selectedClip != null) { activeSheet = EditorSheet.EFFECTS } }
-                item { ToolButton(Icons.Rounded.Timeline, "Trans", enabled = selectedClip != null) { activeSheet = EditorSheet.TRANSITIONS } }
-                item { ToolButton(Icons.Rounded.Delete, "Delete", VoxColors.Danger, enabled = selectedClip != null) { viewModel.deleteSelected() } }
+                Box(modifier = Modifier.height(24.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Text("TRACKS", fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = VoxColors.TextMuted)
+                }
+                sortedTracks.forEach { track ->
+                    Row(
+                        modifier = Modifier
+                            .height(42.dp)
+                            .fillMaxWidth()
+                            .border(0.5.dp, VoxColors.Divider)
+                            .clickable { viewModel.setPanelTab(EditorPanelTab.TRACKS) }
+                            .padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(track.name.take(9), fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("${track.clips.size}", fontSize = 8.sp, color = VoxColors.TextMuted)
+                        }
+                        if (track.type.isAudioTrack) {
+                            Icon(
+                                if (track.isMuted) Icons.Outlined.VolumeOff else Icons.Outlined.VolumeUp,
+                                null,
+                                tint = if (track.isMuted) VoxColors.Danger else VoxColors.TextMuted,
+                                modifier = Modifier.size(13.dp).clickable { viewModel.toggleTrackMute(track.id) }
+                            )
+                        } else {
+                            Icon(
+                                if (!track.isHidden) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
+                                null,
+                                tint = if (track.isHidden) VoxColors.Danger else VoxColors.TextMuted,
+                                modifier = Modifier.size(13.dp).clickable { viewModel.toggleTrackVisibility(track.id) }
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Scrollable Tracks Canvas + Playhead
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .horizontalScroll(hScroll)
+            ) {
+                Box(modifier = Modifier.width(totalTimelineWidthDp).fillMaxHeight()) {
+                    Column(modifier = Modifier.fillMaxWidth().verticalScroll(vScroll)) {
+                        // Ruler + golden marker flags
+                        Box(
+                            modifier = Modifier
+                                .height(24.dp)
+                                .fillMaxWidth()
+                                .background(VoxColors.BackgroundPrimary)
+                                .pointerInput(pxPerMs) {
+                                    detectHorizontalDragGestures { change, _ ->
+                                        change.consume()
+                                        viewModel.seekTo((change.position.x / pxPerMs).toLong())
+                                    }
+                                }
+                        ) {
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                val stepSec = if (state.pixelsPerSecond < 50f) 5 else if (state.pixelsPerSecond < 120f) 2 else 1
+                                var sec = 0
+                                while (sec * 1000L <= timelineDurationMs) {
+                                    val x = sec * 1000f * pxPerMs
+                                    drawLine(VoxColors.Border, Offset(x, size.height * 0.45f), Offset(x, size.height), 1.5f)
+                                    sec += stepSec
+                                }
+                            }
+                            project.markers.forEach { m ->
+                                val mx = with(density) { (m.timeMs * pxPerMs).toDp() }
+                                Box(
+                                    modifier = Modifier
+                                        .offset(x = mx - 6.dp, y = 2.dp)
+                                        .size(12.dp)
+                                        .rotate(45f)
+                                        .background(Color(m.colorArgb))
+                                        .clickable { viewModel.seekTo(m.timeMs) }
+                                )
+                            }
+                        }
+
+                        // Lanes
+                        sortedTracks.forEach { track ->
+                            TimelineLaneRow(
+                                track = track,
+                                pxPerMs = pxPerMs,
+                                selectedClipId = state.selectedClipId,
+                                selectedClipIds = state.selectedClipIds,
+                                onSelectClip = viewModel::selectClip,
+                                onMoveClip = { clipId, deltaMs ->
+                                    val clip = track.clips.firstOrNull { it.id == clipId } ?: return@TimelineLaneRow
+                                    viewModel.moveClip(clipId, track.id, (clip.startMs + deltaMs).coerceAtLeast(0L))
+                                },
+                                onTrimStart = { clipId, newStart -> viewModel.trimClipStart(clipId, newStart) },
+                                onTrimEnd = { clipId, newEnd -> viewModel.trimClipEnd(clipId, newEnd) }
+                            )
+                        }
+                    }
+
+                    // Playhead line
+                    val playheadOffsetPx = (state.playheadMs * pxPerMs).roundToInt()
+                    Box(
+                        modifier = Modifier
+                            .offset { IntOffset(playheadOffsetPx, 0) }
+                            .width(2.dp)
+                            .fillMaxHeight()
+                            .background(VoxColors.Danger)
+                    )
+                }
             }
         }
-    }
 
-    // Contextual Editing Sheets
-    when (activeSheet) {
-        EditorSheet.ADD -> AddMediaSheet(
-            assets = assets,
-            onDismiss = { activeSheet = EditorSheet.NONE },
-            onAddAsset = { viewModel.addMediaAssetToTimeline(it); activeSheet = EditorSheet.NONE },
-            onImportSaf = { uri, kind -> viewModel.importAndAddAsset(uri, kind); activeSheet = EditorSheet.NONE },
-            onAddText = { viewModel.addQuickText(); activeSheet = EditorSheet.NONE },
-            onAddShape = { viewModel.addQuickShape(it); activeSheet = EditorSheet.NONE },
-            onAddMap = { viewModel.addQuickMap(); activeSheet = EditorSheet.NONE },
-            onAddEvidence = { viewModel.addQuickEvidence(); activeSheet = EditorSheet.NONE },
-            onAddChronology = { viewModel.addQuickChronology(); activeSheet = EditorSheet.NONE },
-            onAddSubtitle = { viewModel.addQuickSubtitle(); activeSheet = EditorSheet.NONE }
-        )
+        // ---- Animated Docked Bottom Panel ----
+        AnimatedContent(
+            targetState = state.activePanel,
+            transitionSpec = { fadeIn() togetherWith fadeOut() },
+            label = "docked_panel"
+        ) { _ ->
+            EditorDockedPanel(state = state, viewModel = viewModel)
+        }
 
-        EditorSheet.STUDIO -> StudiosLauncherSheet(
-            onDismiss = { activeSheet = EditorSheet.NONE },
-            onLaunch = { key ->
-                activeSheet = EditorSheet.NONE
-                viewModel.saveNow("Before studio edit")
-                onOpenStudio(proj.id, key)
+        HorizontalDivider(color = VoxColors.Divider)
+
+        // ---- Bottom Tool Dock (CapCut-style compact scrollable icon bar) ----
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(58.dp)
+                .background(VoxColors.BackgroundPrimary)
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            DockActionButton("Edit", Icons.Outlined.Edit, state.activePanel == EditorPanelTab.EDIT) { viewModel.setPanelTab(EditorPanelTab.EDIT) }
+            DockActionButton("Effects", Icons.Outlined.AutoAwesome, state.activePanel == EditorPanelTab.EFFECTS) { viewModel.setPanelTab(EditorPanelTab.EFFECTS) }
+            DockActionButton("Transit.", Icons.Outlined.SwapHoriz, state.activePanel == EditorPanelTab.TRANSITIONS) { viewModel.setPanelTab(EditorPanelTab.TRANSITIONS) }
+            DockActionButton("Animate", Icons.Outlined.Animation, state.activePanel == EditorPanelTab.ANIMATE) { viewModel.setPanelTab(EditorPanelTab.ANIMATE) }
+            DockActionButton("Keyfrm", Icons.Outlined.StarOutline, state.activePanel == EditorPanelTab.KEYFRAMES) { viewModel.setPanelTab(EditorPanelTab.KEYFRAMES) }
+            DockActionButton("Mask/Key", Icons.Outlined.Tune, state.activePanel == EditorPanelTab.MASK_CHROMA) { viewModel.setPanelTab(EditorPanelTab.MASK_CHROMA) }
+            DockActionButton("Stickers", Icons.Outlined.EmojiEmotions, state.activePanel == EditorPanelTab.STICKERS) { viewModel.setPanelTab(EditorPanelTab.STICKERS) }
+            DockActionButton("Audio", Icons.Outlined.GraphicEq, state.activePanel == EditorPanelTab.AUDIO) { viewModel.setPanelTab(EditorPanelTab.AUDIO) }
+            DockActionButton("Tracks", Icons.Outlined.Layers, state.activePanel == EditorPanelTab.TRACKS) { viewModel.setPanelTab(EditorPanelTab.TRACKS) }
+            DockActionButton("Markers", Icons.Outlined.BookmarkAdd, state.activePanel == EditorPanelTab.MARKERS) { viewModel.setPanelTab(EditorPanelTab.MARKERS) }
+            DockActionButton("Split", Icons.Outlined.ContentCut, false) { viewModel.splitSelectedAtPlayhead() }
+            DockActionButton("+Video", Icons.Outlined.VideoLibrary, false) { videoPicker.launch(arrayOf("video/*")) }
+            DockActionButton("+Photo", Icons.Outlined.Image, false) { imagePicker.launch(arrayOf("image/*")) }
+            DockActionButton("+Audio", Icons.Outlined.GraphicEq, false) { audioPicker.launch(arrayOf("audio/*")) }
+            DockActionButton("+Text", Icons.Outlined.TextFields, false) {
+                viewModel.saveNow(false); onOpenStudio(project.id, "typography")
             }
-        )
-
-        EditorSheet.INSPECTOR -> selectedClip?.let { clip ->
-            InspectorSheet(
-                clip = clip,
-                onDismiss = { activeSheet = EditorSheet.NONE },
-                onUpdateTransform = { viewModel.updateSelectedTransform(false, it) },
-                onUpdateAudio = viewModel::updateSelectedAudio
-            )
+            DockActionButton("PhotoFX", Icons.Outlined.FilterBAndW, false) {
+                viewModel.saveNow(false); onOpenStudio(project.id, "photos")
+            }
+            DockActionButton("Maps", Icons.Outlined.Map, false) {
+                viewModel.saveNow(false); onOpenStudio(project.id, "maps")
+            }
+            DockActionButton("Evidence", Icons.Outlined.Layers, false) {
+                viewModel.saveNow(false); onOpenStudio(project.id, "evidence")
+            }
+            DockActionButton("Timeline", Icons.Outlined.Timeline, false) {
+                viewModel.saveNow(false); onOpenStudio(project.id, "chronology")
+            }
+            DockActionButton("AudioSt.", Icons.Outlined.GraphicEq, false) {
+                viewModel.saveNow(false); onOpenStudio(project.id, "audio")
+            }
+            DockActionButton("Subtitles", Icons.Outlined.ClosedCaption, false) {
+                viewModel.saveNow(false); onOpenStudio(project.id, "subtitles")
+            }
+            DockActionButton("AI Tools", Icons.Outlined.AutoAwesome, false) {
+                viewModel.saveNow(false); onOpenStudio(project.id, "ai")
+            }
         }
-
-        EditorSheet.ANIMATE -> selectedClip?.let { clip ->
-            AnimationSheet(
-                clip = clip,
-                playheadMs = playheadMs,
-                onDismiss = { activeSheet = EditorSheet.NONE },
-                onSetPresets = viewModel::setSelectedPreset,
-                onAddKeyframe = viewModel::addKeyframeAtPlayhead,
-                onDeleteKeyframe = viewModel::deleteKeyframe
-            )
-        }
-
-        EditorSheet.EFFECTS -> selectedClip?.let { clip ->
-            EffectsSheet(
-                clip = clip,
-                onDismiss = { activeSheet = EditorSheet.NONE },
-                onApply = viewModel::toggleEffect,
-                onRemove = viewModel::removeEffect
-            )
-        }
-
-        EditorSheet.TRANSITIONS -> selectedClip?.let { clip ->
-            TransitionsSheet(
-                clip = clip,
-                onDismiss = { activeSheet = EditorSheet.NONE },
-                onApply = viewModel::setTransitions
-            )
-        }
-
-        EditorSheet.NONE -> Unit
     }
 }
 
 @Composable
-private fun MultiTrackTimeline(
-    project: DocumentaryProject,
-    playheadMs: Long,
+private fun TimelineLaneRow(
+    track: TimelineTrack,
+    pxPerMs: Float,
     selectedClipId: String?,
-    zoomPxPerSec: Float,
-    waveforms: Map<String, FloatArray>,
-    onSeek: (Long) -> Unit,
-    onSelectClip: (String?) -> Unit,
+    selectedClipIds: Set<String>,
+    onSelectClip: (String) -> Unit,
     onMoveClip: (String, Long) -> Unit,
     onTrimStart: (String, Long) -> Unit,
-    onTrimEnd: (String, Long) -> Unit,
-    onToggleLock: (String) -> Unit,
-    onToggleHidden: (String) -> Unit,
-    onToggleMuted: (String) -> Unit,
-    modifier: Modifier = Modifier
+    onTrimEnd: (String, Long) -> Unit
 ) {
     val density = LocalDensity.current
-    val hScroll = rememberScrollState()
-    val vScroll = rememberScrollState()
-    val headerWidth = 104.dp
-    val trackHeight = 46.dp
-    val durationSec = ((project.totalDurationMs.coerceAtLeast(15_000L) + 10_000L) / 1000f)
-    val contentWidthDp = (durationSec * zoomPxPerSec).dp
-    val pxPerMs = with(density) { (zoomPxPerSec.dp.toPx()) / 1000f }
-    val playheadOffsetPx = (playheadMs * pxPerMs).roundToInt()
+    val laneColor = trackColor(track.type)
 
-    Row(
-        modifier = modifier
+    Box(
+        modifier = Modifier
+            .height(42.dp)
             .fillMaxWidth()
-            .background(VoxColors.TimelineBackground)
+            .border(0.5.dp, VoxColors.Divider)
     ) {
-        // Track Headers Column
-        Column(modifier = Modifier.width(headerWidth).background(VoxColors.BackgroundPrimary)) {
+        track.clips.forEach { clip ->
+            val isSelected = clip.id == selectedClipId || clip.id in selectedClipIds
+            val startDp = with(density) { (clip.startMs * pxPerMs).toDp() }
+            val widthDp = with(density) { (clip.durationMs * pxPerMs).coerceAtLeast(24f).toDp() }
+
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(28.dp)
-                    .background(VoxColors.BackgroundSecondary)
-                    .padding(horizontal = 8.dp),
-                contentAlignment = Alignment.CenterStart
-            ) {
-                Text("TRACKS (10)", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-            }
-            Column(modifier = Modifier.verticalScroll(vScroll)) {
-                project.tracks.sortedBy { it.zOrder }.forEach { track ->
-                    val laneColor = trackColorFor(track.type)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(trackHeight)
-                            .border(0.5.dp, VoxColors.Divider)
-                            .padding(horizontal = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(modifier = Modifier.width(3.dp).height(26.dp).clip(RoundedCornerShape(2.dp)).background(laneColor))
-                        Spacer(Modifier.width(5.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                track.name,
-                                style = MaterialTheme.typography.labelSmall.copy(color = VoxColors.TextPrimary, fontWeight = FontWeight.SemiBold),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Icon(
-                                    if (track.isLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
-                                    "Lock",
-                                    tint = if (track.isLocked) VoxColors.Warning else VoxColors.TextMuted,
-                                    modifier = Modifier.size(13.dp).clickable { onToggleLock(track.id) }
-                                )
-                                if (track.type.isAudioTrack) {
-                                    Icon(
-                                        if (track.isMuted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
-                                        "Mute",
-                                        tint = if (track.isMuted) VoxColors.Danger else VoxColors.TextMuted,
-                                        modifier = Modifier.size(13.dp).clickable { onToggleMuted(track.id) }
-                                    )
-                                } else {
-                                    Icon(
-                                        if (track.isHidden) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                                        "Hide",
-                                        tint = if (track.isHidden) VoxColors.Danger else VoxColors.TextMuted,
-                                        modifier = Modifier.size(13.dp).clickable { onToggleHidden(track.id) }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Scrollable Timeline Lanes & Ruler
-        Box(modifier = Modifier.weight(1f).horizontalScroll(hScroll)) {
-            Column(modifier = Modifier.width(contentWidthDp)) {
-                // Scrubbable Time Ruler
-                Canvas(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(28.dp)
-                        .background(VoxColors.BackgroundSecondary)
-                        .pointerInput(pxPerMs) {
-                            detectTapGestures { offset -> onSeek((offset.x / pxPerMs).toLong()) }
-                        }
-                        .pointerInput(pxPerMs) {
-                            detectDragGestures { change, _ ->
+                    .offset(x = startDp, y = 3.dp)
+                    .width(widthDp)
+                    .height(36.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(
+                        if (clip.isHidden) laneColor.copy(alpha = 0.28f)
+                        else if (isSelected) laneColor
+                        else laneColor.copy(alpha = 0.78f)
+                    )
+                    .border(if (isSelected) 2.dp else 0.5.dp, if (isSelected) Color.White else Color(0x44000000), RoundedCornerShape(6.dp))
+                    .clickable { onSelectClip(clip.id) }
+                    .pointerInput(clip.id, pxPerMs, clip.isLocked) {
+                        if (!clip.isLocked) {
+                            detectHorizontalDragGestures { change, dragAmount ->
                                 change.consume()
-                                onSeek((change.position.x / pxPerMs).toLong())
+                                onMoveClip(clip.id, (dragAmount / pxPerMs).toLong())
                             }
                         }
-                ) {
-                    val totalSec = durationSec.toInt()
-                    for (s in 0..totalSec) {
-                        val x = s * 1000f * pxPerMs
-                        drawLine(VoxColors.Border, Offset(x, size.height * 0.45f), Offset(x, size.height), strokeWidth = 1.5f)
-                        drawLine(VoxColors.Divider, Offset(x + 500f * pxPerMs, size.height * 0.72f), Offset(x + 500f * pxPerMs, size.height), strokeWidth = 1f)
                     }
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (clip.isLocked) Icon(Icons.Outlined.Lock, null, tint = Color.White, modifier = Modifier.size(11.dp))
+                    Text(
+                        clip.label,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
 
-                // Tracks & Clips
-                Column(modifier = Modifier.verticalScroll(vScroll)) {
-                    project.tracks.sortedBy { it.zOrder }.forEach { track ->
-                        val laneColor = trackColorFor(track.type)
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(trackHeight)
-                                .border(0.5.dp, VoxColors.Divider)
-                                .background(if (track.isLocked) Color(0xFFE9EBF0) else VoxColors.TimelineBackground)
-                                .clickable { onSelectClip(null) }
-                        ) {
-                            track.clips.forEach { clip ->
-                                val xPx = (clip.startMs * pxPerMs).roundToInt()
-                                val wDp = with(density) { (clip.durationMs * pxPerMs).coerceAtLeast(36f).toDp() }
-                                val isSelected = clip.id == selectedClipId
-                                val peaks = waveforms[clip.id]
+                // Render CapCut-style keyframe diamonds directly inside the clip bar!
+                clip.keyframes.flatMap { it.keyframes }.forEach { kf ->
+                    val kfX = with(density) { (kf.timeMs * pxPerMs).toDp() }
+                    Box(
+                        modifier = Modifier
+                            .offset(x = kfX - 3.dp, y = 26.dp)
+                            .size(6.dp)
+                            .rotate(45f)
+                            .background(Color(0xFFFFE066))
+                    )
+                }
 
-                                Box(
-                                    modifier = Modifier
-                                        .offset { IntOffset(xPx, 4) }
-                                        .width(wDp)
-                                        .height(trackHeight - 8.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(laneColor.copy(alpha = if (isSelected) 0.96f else 0.80f))
-                                        .border(
-                                            width = if (isSelected) 2.5.dp else 1.dp,
-                                            color = if (isSelected) Color.White else laneColor,
-                                            shape = RoundedCornerShape(8.dp)
-                                        )
-                                        .pointerInput(clip.id, pxPerMs) {
-                                            detectTapGestures { onSelectClip(clip.id) }
-                                        }
-                                        .pointerInput(clip.id, pxPerMs) {
-                                            detectDragGestures { change, drag ->
-                                                change.consume()
-                                                val deltaMs = (drag.x / pxPerMs).toLong()
-                                                onMoveClip(clip.id, clip.startMs + deltaMs)
-                                            }
-                                        }
-                                ) {
-                                    // Waveform visualization behind audio/video clip label
-                                    if (peaks != null && peaks.isNotEmpty()) {
-                                        Canvas(modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 4.dp)) {
-                                            val barW = size.width / peaks.size
-                                            peaks.forEachIndexed { idx, amp ->
-                                                val h = size.height * amp * 0.85f
-                                                val top = (size.height - h) / 2f
-                                                drawLine(
-                                                    color = Color.White.copy(alpha = 0.35f),
-                                                    start = Offset(idx * barW, top),
-                                                    end = Offset(idx * barW, top + h),
-                                                    strokeWidth = (barW * 0.6f).coerceAtLeast(1f)
-                                                )
-                                            }
-                                        }
-                                    }
-
-                                    Text(
-                                        text = clip.label,
-                                        color = Color.White,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.align(Alignment.CenterStart).padding(horizontal = 10.dp)
-                                    )
-
-                                    // Left Trim Handle
-                                    if (isSelected) {
-                                        Box(
-                                            modifier = Modifier
-                                                .align(Alignment.CenterStart)
-                                                .width(12.dp)
-                                                .fillMaxHeight()
-                                                .background(Color.White.copy(alpha = 0.85f))
-                                                .pointerInput(clip.id, pxPerMs) {
-                                                    detectDragGestures { change, drag ->
-                                                        change.consume()
-                                                        onTrimStart(clip.id, clip.startMs + (drag.x / pxPerMs).toLong())
-                                                    }
-                                                }
-                                        )
-                                        // Right Trim Handle
-                                        Box(
-                                            modifier = Modifier
-                                                .align(Alignment.CenterEnd)
-                                                .width(12.dp)
-                                                .fillMaxHeight()
-                                                .background(Color.White.copy(alpha = 0.85f))
-                                                .pointerInput(clip.id, pxPerMs) {
-                                                    detectDragGestures { change, drag ->
-                                                        change.consume()
-                                                        onTrimEnd(clip.id, clip.endMs + (drag.x / pxPerMs).toLong())
-                                                    }
-                                                }
-                                        )
-                                    }
+                // Trim handles for selected clip
+                if (isSelected && !clip.isLocked) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .width(8.dp)
+                            .fillMaxHeight()
+                            .background(Color.White.copy(alpha = 0.85f))
+                            .pointerInput(clip.id, pxPerMs) {
+                                detectHorizontalDragGestures { change, drag ->
+                                    change.consume()
+                                    onTrimStart(clip.id, (clip.startMs + (drag / pxPerMs).toLong()).coerceAtLeast(0L))
                                 }
                             }
-                        }
-                    }
+                    )
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .width(8.dp)
+                            .fillMaxHeight()
+                            .background(Color.White.copy(alpha = 0.85f))
+                            .pointerInput(clip.id, pxPerMs) {
+                                detectHorizontalDragGestures { change, drag ->
+                                    change.consume()
+                                    onTrimEnd(clip.id, (clip.endMs + (drag / pxPerMs).toLong()).coerceAtLeast(clip.startMs + 200L))
+                                }
+                            }
+                    )
                 }
             }
-
-            // Vertical Playhead Indicator
-            Box(
-                modifier = Modifier
-                    .offset { IntOffset(playheadOffsetPx, 0) }
-                    .width(2.dp)
-                    .fillMaxHeight()
-                    .background(VoxColors.Danger)
-            )
-            Box(
-                modifier = Modifier
-                    .offset { IntOffset(playheadOffsetPx - 5, 0) }
-                    .size(12.dp)
-                    .clip(CircleShape)
-                    .background(VoxColors.Danger)
-            )
         }
     }
 }
 
-private fun trackColorFor(type: TrackType): Color = when (type) {
+@Composable
+private fun DockActionButton(
+    label: String,
+    icon: ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .width(56.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (selected) VoxColors.AccentPrimarySoft else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(icon, label, tint = if (selected) VoxColors.AccentPrimary else VoxColors.TextPrimary, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.height(2.dp))
+        Text(label, fontSize = 9.5.sp, color = if (selected) VoxColors.AccentPrimary else VoxColors.TextSecondary, maxLines = 1)
+    }
+}
+
+private fun trackColor(type: TrackType): Color = when (type) {
     TrackType.MAIN_VIDEO -> VoxColors.TrackVideo
     TrackType.SECONDARY_VIDEO -> VoxColors.TrackSecondaryVideo
     TrackType.IMAGES -> VoxColors.TrackImage
     TrackType.MAPS -> VoxColors.TrackMap
     TrackType.SHAPES -> VoxColors.TrackShape
+    TrackType.STICKER -> Color(0xFFFF7043)
     TrackType.TEXT -> VoxColors.TrackText
     TrackType.SUBTITLES -> VoxColors.TrackSubtitle
+    TrackType.EFFECTS -> Color(0xFFAB47BC)
     TrackType.VOICE_OVER -> VoxColors.TrackVoice
     TrackType.MUSIC -> VoxColors.TrackMusic
     TrackType.SFX -> VoxColors.TrackSfx
-}
-
-@Composable
-private fun ToolButton(
-    icon: ImageVector,
-    label: String,
-    tint: Color = VoxColors.TextPrimary,
-    enabled: Boolean = true,
-    onClick: () -> Unit
-) {
-    val activeTint = if (enabled) tint else VoxColors.TextMuted
-    Column(
-        modifier = Modifier
-            .clip(RoundedCornerShape(VoxRadii.Sm))
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Icon(icon, label, tint = activeTint, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.height(2.dp))
-        Text(label, style = MaterialTheme.typography.labelSmall, color = activeTint)
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun AddMediaSheet(
-    assets: List<com.voxmotion.core.model.MediaAsset>,
-    onDismiss: () -> Unit,
-    onAddAsset: (com.voxmotion.core.model.MediaAsset) -> Unit,
-    onImportSaf: (android.net.Uri, AssetKind) -> Unit,
-    onAddText: () -> Unit,
-    onAddShape: (ShapeKind) -> Unit,
-    onAddMap: () -> Unit,
-    onAddEvidence: () -> Unit,
-    onAddChronology: () -> Unit,
-    onAddSubtitle: () -> Unit
-) {
-    var pendingKind by remember { mutableStateOf(AssetKind.VIDEO) }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) onImportSaf(uri, pendingKind)
-    }
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = VoxColors.BackgroundPrimary) {
-        Column(modifier = Modifier.fillMaxWidth().padding(VoxSpacing.Md), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Add to Timeline", style = MaterialTheme.typography.titleLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                VoxPrimaryButton("Import Video", { pendingKind = AssetKind.VIDEO; picker.launch(arrayOf("video/*")) }, modifier = Modifier.weight(1f))
-                VoxSecondaryButton("Photo", { pendingKind = AssetKind.IMAGE; picker.launch(arrayOf("image/*")) }, modifier = Modifier.weight(1f))
-                VoxSecondaryButton("Audio", { pendingKind = AssetKind.AUDIO; picker.launch(arrayOf("audio/*")) }, modifier = Modifier.weight(1f))
-            }
-            Text("Documentary Elements", style = MaterialTheme.typography.labelLarge)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                item { FilterChip(selected = false, onClick = onAddText, label = { Text("+ Text") }) }
-                item { FilterChip(selected = false, onClick = { onAddShape(ShapeKind.HIGHLIGHT_BAR) }, label = { Text("+ Bar") }) }
-                item { FilterChip(selected = false, onClick = { onAddShape(ShapeKind.ARROW) }, label = { Text("+ Arrow") }) }
-                item { FilterChip(selected = false, onClick = { onAddShape(ShapeKind.CIRCLE) }, label = { Text("+ Circle") }) }
-                item { FilterChip(selected = false, onClick = onAddMap, label = { Text("+ Map") }) }
-                item { FilterChip(selected = false, onClick = onAddEvidence, label = { Text("+ Evidence") }) }
-                item { FilterChip(selected = false, onClick = onAddChronology, label = { Text("+ Chronology") }) }
-                item { FilterChip(selected = false, onClick = onAddSubtitle, label = { Text("+ Subtitles") }) }
-            }
-            if (assets.isNotEmpty()) {
-                Text("From Library (${assets.size})", style = MaterialTheme.typography.labelLarge)
-                LazyColumn(modifier = Modifier.height(180.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(assets) { asset ->
-                        VoxCard(onClick = { onAddAsset(asset) }, contentPadding = PaddingValues(10.dp)) {
-                            Text("${asset.kind.label} • ${asset.name}", style = MaterialTheme.typography.bodyLarge, maxLines = 1)
-                        }
-                    }
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun StudiosLauncherSheet(
-    onDismiss: () -> Unit,
-    onLaunch: (String) -> Unit
-) {
-    val entries = listOf(
-        Triple("maps", "Documentary Map Studio", Icons.Rounded.Map),
-        Triple("typography", "Typography Studio", Icons.Rounded.TextFields),
-        Triple("photos", "Historical Photo 2.5D", Icons.Rounded.PhotoFilter),
-        Triple("evidence", "Evidence Board Builder", Icons.Rounded.FactCheck),
-        Triple("chronology", "Chronology Timeline Builder", Icons.Rounded.Timeline),
-        Triple("audio", "Audio & Voice-Over Studio", Icons.Rounded.Mic),
-        Triple("subtitles", "Subtitle & Caption Studio", Icons.Rounded.ClosedCaption),
-        Triple("ai", "AI Documentary Assistant", Icons.Rounded.AutoAwesome)
-    )
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = VoxColors.BackgroundPrimary) {
-        Column(modifier = Modifier.fillMaxWidth().padding(VoxSpacing.Md), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Specialized Documentary Studios", style = MaterialTheme.typography.titleLarge)
-            entries.forEach { (key, title, icon) ->
-                VoxCard(onClick = { onLaunch(key) }, contentPadding = PaddingValues(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(icon, null, tint = VoxColors.AccentPrimary)
-                        Spacer(Modifier.width(12.dp))
-                        Text(title, style = MaterialTheme.typography.titleMedium)
-                    }
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun InspectorSheet(
-    clip: TimelineClip,
-    onDismiss: () -> Unit,
-    onUpdateTransform: ((com.voxmotion.core.model.ClipTransform) -> com.voxmotion.core.model.ClipTransform) -> Unit,
-    onUpdateAudio: ((com.voxmotion.core.model.AudioClipSettings) -> com.voxmotion.core.model.AudioClipSettings) -> Unit
-) {
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = VoxColors.BackgroundPrimary) {
-        Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(VoxSpacing.Md), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Properties: ${clip.label}", style = MaterialTheme.typography.titleLarge)
-            VoxLabeledSlider("Position X", clip.transform.positionX, "${(clip.transform.positionX * 100).toInt()}%", { v -> onUpdateTransform { it.copy(positionX = v) } })
-            VoxLabeledSlider("Position Y", clip.transform.positionY, "${(clip.transform.positionY * 100).toInt()}%", { v -> onUpdateTransform { it.copy(positionY = v) } })
-            VoxLabeledSlider("Scale", clip.transform.scaleX, "${String.format("%.2f", clip.transform.scaleX)}x", { v -> onUpdateTransform { it.copy(scaleX = v, scaleY = v) } }, valueRange = 0.2f..3f)
-            VoxLabeledSlider("Rotation", clip.transform.rotationDeg, "${clip.transform.rotationDeg.toInt()}°", { v -> onUpdateTransform { it.copy(rotationDeg = v) } }, valueRange = -180f..180f)
-            VoxLabeledSlider("Opacity", clip.transform.opacity, "${(clip.transform.opacity * 100).toInt()}%", { v -> onUpdateTransform { it.copy(opacity = v) } })
-            VoxLabeledSlider("Volume", clip.audioSettings.volume, "${(clip.audioSettings.volume * 100).toInt()}%", { v -> onUpdateAudio { it.copy(volume = v) } }, valueRange = 0f..2f)
-            VoxLabeledSlider("Gain (dB)", clip.audioSettings.gainDb, "${clip.audioSettings.gainDb.toInt()} dB", { v -> onUpdateAudio { it.copy(gainDb = v) } }, valueRange = -18f..18f)
-            VoxLabeledSlider("Stereo Pan", clip.audioSettings.stereoBalance, String.format("%.2f", clip.audioSettings.stereoBalance), { v -> onUpdateAudio { it.copy(stereoBalance = v) } }, valueRange = -1f..1f)
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Auto-Duck under Voice-Over")
-                Switch(checked = clip.audioSettings.duckingEnabled, onCheckedChange = { d -> onUpdateAudio { it.copy(duckingEnabled = d) } })
-            }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Loop Audio Clip")
-                Switch(checked = clip.audioSettings.isLooping, onCheckedChange = { l -> onUpdateAudio { it.copy(isLooping = l) } })
-            }
-            Spacer(Modifier.height(16.dp))
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun AnimationSheet(
-    clip: TimelineClip,
-    playheadMs: Long,
-    onDismiss: () -> Unit,
-    onSetPresets: (AnimationPresetRef?, AnimationPresetRef?) -> Unit,
-    onAddKeyframe: (AnimatableProperty, Float, EasingType, CubicBezierParams) -> Unit,
-    onDeleteKeyframe: (AnimatableProperty, String) -> Unit
-) {
-    var easing by remember { mutableStateOf(EasingType.EASE_IN_OUT) }
-    var bezierX1 by remember { mutableFloatStateOf(0.25f) }
-    var bezierY1 by remember { mutableFloatStateOf(0.10f) }
-    var bezierX2 by remember { mutableFloatStateOf(0.25f) }
-    var bezierY2 by remember { mutableFloatStateOf(1.00f) }
-    var selectedProp by remember { mutableStateOf(AnimatableProperty.OPACITY) }
-    var kfValue by remember { mutableFloatStateOf(1f) }
-
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = VoxColors.BackgroundPrimary) {
-        Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(VoxSpacing.Md), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Animation & Keyframes", style = MaterialTheme.typography.titleLarge)
-            Text("In Preset (16 built-in)", style = MaterialTheme.typography.labelLarge)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                item { FilterChip(selected = clip.presetIn == null, onClick = { onSetPresets(null, clip.presetOut) }, label = { Text("None") }) }
-                items(AnimationPreset.entries) { preset ->
-                    FilterChip(
-                        selected = clip.presetIn?.preset == preset,
-                        onClick = { onSetPresets(AnimationPresetRef(preset), clip.presetOut) },
-                        label = { Text(preset.label) }
-                    )
-                }
-            }
-            Text("Out Preset", style = MaterialTheme.typography.labelLarge)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                item { FilterChip(selected = clip.presetOut == null, onClick = { onSetPresets(clip.presetIn, null) }, label = { Text("None") }) }
-                items(listOf(AnimationPreset.FADE_OUT, AnimationPreset.SLIDE_OUT, AnimationPreset.ZOOM_OUT, AnimationPreset.WIPE, AnimationPreset.MASK_REVEAL)) { preset ->
-                    FilterChip(
-                        selected = clip.presetOut?.preset == preset,
-                        onClick = { onSetPresets(clip.presetIn, AnimationPresetRef(preset)) },
-                        label = { Text(preset.label) }
-                    )
-                }
-            }
-
-            // Live Cubic Bézier Curve Preview
-            Text("Timing Curve", style = MaterialTheme.typography.labelLarge)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(EasingType.entries) { e -> FilterChip(selected = easing == e, onClick = { easing = e }, label = { Text(e.label) }) }
-            }
-            if (easing == EasingType.CUBIC_BEZIER) {
-                Canvas(modifier = Modifier.fillMaxWidth().height(90.dp).clip(RoundedCornerShape(VoxRadii.Sm)).background(VoxColors.BackgroundSecondary).padding(12.dp)) {
-                    val path = Path().apply {
-                        moveTo(0f, size.height)
-                        cubicTo(size.width * bezierX1, size.height * (1f - bezierY1), size.width * bezierX2, size.height * (1f - bezierY2), size.width, 0f)
-                    }
-                    drawPath(path, VoxColors.AccentPrimary, style = Stroke(width = 5f))
-                }
-                VoxLabeledSlider("P1 X", bezierX1, String.format("%.2f", bezierX1), { bezierX1 = it })
-                VoxLabeledSlider("P1 Y", bezierY1, String.format("%.2f", bezierY1), { bezierY1 = it })
-                VoxLabeledSlider("P2 X", bezierX2, String.format("%.2f", bezierX2), { bezierX2 = it })
-                VoxLabeledSlider("P2 Y", bezierY2, String.format("%.2f", bezierY2), { bezierY2 = it })
-            }
-
-            Text("Keyframe Editor @ ${TimecodeFormatter.formatTimecode((playheadMs - clip.startMs).coerceAtLeast(0L))}", style = MaterialTheme.typography.labelLarge)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(listOf(AnimatableProperty.POSITION_X, AnimatableProperty.POSITION_Y, AnimatableProperty.SCALE_X, AnimatableProperty.ROTATION, AnimatableProperty.OPACITY, AnimatableProperty.BLUR, AnimatableProperty.CAMERA_ZOOM)) { prop ->
-                    FilterChip(selected = selectedProp == prop, onClick = { selectedProp = prop; kfValue = prop.defaultValue }, label = { Text(prop.label) })
-                }
-            }
-            val range = if (selectedProp == AnimatableProperty.ROTATION) -180f..180f else 0f..3f
-            VoxLabeledSlider(selectedProp.label, kfValue, String.format("%.2f", kfValue), { kfValue = it }, valueRange = range)
-            VoxPrimaryButton(
-                text = "Set Keyframe at Playhead",
-                onClick = { onAddKeyframe(selectedProp, kfValue, easing, CubicBezierParams(bezierX1, bezierY1, bezierX2, bezierY2)) },
-                modifier = Modifier.fillMaxWidth()
-            )
-            clip.keyframes.forEach { track ->
-                track.keyframes.forEach { kf ->
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("${track.property.label} • ${kf.timeMs}ms → ${String.format("%.2f", kf.value)} (${kf.easing.label})", style = MaterialTheme.typography.bodyMedium)
-                        TextButton(onClick = { onDeleteKeyframe(track.property, kf.id) }) { Text("Remove", color = VoxColors.Danger) }
-                    }
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun EffectsSheet(
-    clip: TimelineClip,
-    onDismiss: () -> Unit,
-    onApply: (VisualEffectType, Float) -> Unit,
-    onRemove: (VisualEffectType) -> Unit
-) {
-    val supportedEffects = listOf(
-        VisualEffectType.FILM_GRAIN, VisualEffectType.VIGNETTE, VisualEffectType.GAUSSIAN_BLUR,
-        VisualEffectType.BRIGHTNESS, VisualEffectType.CONTRAST, VisualEffectType.SATURATION,
-        VisualEffectType.SEPIA, VisualEffectType.BLACK_AND_WHITE, VisualEffectType.RGB_BALANCE
-    )
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = VoxColors.BackgroundPrimary) {
-        Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(VoxSpacing.Md), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Visual Effects & Color Grading", style = MaterialTheme.typography.titleLarge)
-            supportedEffects.forEach { fxType ->
-                val active = clip.effects.firstOrNull { it.type == fxType }
-                VoxCard(contentPadding = PaddingValues(12.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(fxType.label, style = MaterialTheme.typography.titleMedium)
-                        Switch(checked = active != null, onCheckedChange = { on -> if (on) onApply(fxType, 0.5f) else onRemove(fxType) })
-                    }
-                    if (active != null) {
-                        VoxLabeledSlider("Intensity", active.intensity, "${(active.intensity * 100).toInt()}%", { v -> onApply(fxType, v) })
-                    }
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun TransitionsSheet(
-    clip: TimelineClip,
-    onDismiss: () -> Unit,
-    onApply: (TransitionSpec?, TransitionSpec?) -> Unit
-) {
-    var durMs by remember { mutableFloatStateOf((clip.transitionIn?.durationMs ?: 500L).toFloat()) }
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = VoxColors.BackgroundPrimary) {
-        Column(modifier = Modifier.fillMaxWidth().padding(VoxSpacing.Md), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Cinematic Transitions", style = MaterialTheme.typography.titleLarge)
-            VoxLabeledSlider("Transition Duration", durMs, "${durMs.toInt()} ms", { durMs = it }, valueRange = 150f..2000f)
-            Text("Transition In", style = MaterialTheme.typography.labelLarge)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                item { FilterChip(selected = clip.transitionIn == null, onClick = { onApply(null, clip.transitionOut) }, label = { Text("None") }) }
-                items(TransitionType.entries) { t ->
-                    FilterChip(selected = clip.transitionIn?.type == t, onClick = { onApply(TransitionSpec(t, durMs.toLong()), clip.transitionOut) }, label = { Text(t.label) })
-                }
-            }
-            Text("Transition Out", style = MaterialTheme.typography.labelLarge)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                item { FilterChip(selected = clip.transitionOut == null, onClick = { onApply(clip.transitionIn, null) }, label = { Text("None") }) }
-                items(TransitionType.entries) { t ->
-                    FilterChip(selected = clip.transitionOut?.type == t, onClick = { onApply(clip.transitionIn, TransitionSpec(t, durMs.toLong())) }, label = { Text(t.label) })
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-        }
-    }
 }

@@ -183,8 +183,8 @@ fun SettingsScreen(
                 Spacer(Modifier.height(VoxSpacing.Xs))
                 VoxCard {
                     Text("Default Resolution", style = MaterialTheme.typography.labelLarge)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(VideoResolutionPreset.HD_720P, VideoResolutionPreset.FHD_1080P, VideoResolutionPreset.UHD_4K).forEach { r ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(VideoResolutionPreset.SD_480P, VideoResolutionPreset.HD_720P, VideoResolutionPreset.FHD_1080P, VideoResolutionPreset.UHD_4K).forEach { r ->
                             FilterChip(selected = prefs.defaultResolution == r, onClick = { viewModel.setDefaultResolution(r) }, label = { Text(r.label.substringBefore(" ")) })
                         }
                     }
@@ -224,6 +224,17 @@ fun SettingsScreen(
                     ProviderKeyRow("Whisper Speech-to-Text Captions", creds[SecureCredentialStore.KEY_STT_API_KEY] ?: "Not configured") {
                         keyDialogTarget = SecureCredentialStore.KEY_STT_API_KEY to "STT API Key"
                     }
+                    Spacer(Modifier.height(10.dp))
+                    var aiUrl by remember(prefs.aiBaseUrl) { mutableStateOf(prefs.aiBaseUrl) }
+                    var aiModel by remember(prefs.aiModel) { mutableStateOf(prefs.aiModel) }
+                    OutlinedTextField(value = aiUrl, onValueChange = { aiUrl = it }, label = { Text("AI Endpoint Base URL") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(6.dp))
+                    OutlinedTextField(value = aiModel, onValueChange = { aiModel = it }, label = { Text("AI Model Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(6.dp))
+                    VoxSecondaryButton("Save AI Endpoint & Model", {
+                        viewModel.setAiConfig(aiUrl, aiModel)
+                        scope.launch { snackbar.showSnackbar("AI endpoint settings saved.") }
+                    }, modifier = Modifier.fillMaxWidth())
                 }
             }
 

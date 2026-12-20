@@ -75,6 +75,7 @@ import com.voxmotion.core.model.DocumentaryProject
 import com.voxmotion.core.model.ExportConfig
 import com.voxmotion.core.model.ExportJob
 import com.voxmotion.core.model.ExportStatus
+import com.voxmotion.core.model.ProjectAspectRatio
 import com.voxmotion.core.model.VideoCodec
 import com.voxmotion.core.model.VideoResolutionPreset
 import com.voxmotion.core.storage.StudioStorageManager
@@ -149,10 +150,13 @@ fun ExportScreen(
     val scope = rememberCoroutineScope()
 
     var resolution by remember { mutableStateOf(VideoResolutionPreset.FHD_1080P) }
+    var aspectOverride by remember { mutableStateOf<ProjectAspectRatio?>(null) }
     var fps by remember { mutableStateOf(30) }
     var codec by remember { mutableStateOf(VideoCodec.H264) }
     var videoBitrate by remember { mutableStateOf(16f) }
     var audioBitrate by remember { mutableStateOf(192f) }
+    var audioSampleRate by remember { mutableStateOf(48_000) }
+    var audioChannels by remember { mutableStateOf(2) }
     var burnSubs by remember { mutableStateOf(true) }
     var saveToGallery by remember { mutableStateOf(true) }
     var fileName by remember(project?.id) {
@@ -260,7 +264,22 @@ fun ExportScreen(
                             )
                         }
                         Spacer(Modifier.height(8.dp))
-                        VoxLabeledSlider("Video Bitrate", videoBitrate, "${videoBitrate.toInt()} Mbps", { videoBitrate = it }, valueRange = 4f..60f)
+                        Text("Aspect Ratio", style = MaterialTheme.typography.labelLarge)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            item { FilterChip(selected = aspectOverride == null, onClick = { aspectOverride = null }, label = { Text("Project (${p.settings.aspectRatio.label})") }) }
+                            items(listOf(ProjectAspectRatio.LANDSCAPE_16_9, ProjectAspectRatio.VERTICAL_9_16, ProjectAspectRatio.SQUARE_1_1, ProjectAspectRatio.PORTRAIT_4_5)) { r ->
+                                FilterChip(selected = aspectOverride == r, onClick = { aspectOverride = r }, label = { Text(r.label) })
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text("Audio Quality", style = MaterialTheme.typography.labelLarge)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(selected = audioSampleRate == 48_000, onClick = { audioSampleRate = 48_000 }, label = { Text("48 kHz") })
+                            FilterChip(selected = audioSampleRate == 44_100, onClick = { audioSampleRate = 44_100 }, label = { Text("44.1 kHz") })
+                            FilterChip(selected = audioChannels == 2, onClick = { audioChannels = 2 }, label = { Text("Stereo") })
+                            FilterChip(selected = audioChannels == 1, onClick = { audioChannels = 1 }, label = { Text("Mono") })
+                        }
+                        VoxLabeledSlider("Video Bitrate", videoBitrate, "${videoBitrate.toInt()} Mbps", { videoBitrate = it }, valueRange = 2f..60f)
                         VoxLabeledSlider("Audio Bitrate (AAC)", audioBitrate, "${audioBitrate.toInt()} kbps", { audioBitrate = it }, valueRange = 96f..320f)
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text("Burn subtitles into video", style = MaterialTheme.typography.bodyLarge)
@@ -284,10 +303,13 @@ fun ExportScreen(
                                 viewModel.startExport(
                                     ExportConfig(
                                         resolution = resolution,
+                                        aspectRatioOverride = aspectOverride,
                                         fps = fps,
                                         videoCodec = codec,
                                         videoBitrateMbps = videoBitrate.toInt(),
                                         audioBitrateKbps = audioBitrate.toInt(),
+                                        audioSampleRateHz = audioSampleRate,
+                                        audioChannels = audioChannels,
                                         burnSubtitles = burnSubs,
                                         saveToGallery = saveToGallery,
                                         outputFileName = fileName

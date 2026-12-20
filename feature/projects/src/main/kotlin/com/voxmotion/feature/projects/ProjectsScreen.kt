@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.MovieCreation
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -70,6 +71,7 @@ import com.voxmotion.core.model.ProjectFolder
 import com.voxmotion.core.model.ProjectSnapshot
 import com.voxmotion.core.model.VideoResolutionPreset
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -92,6 +94,7 @@ class ProjectsViewModel @Inject constructor(
     val selectedFolderId = MutableStateFlow<String?>(null)
     val sortMode = MutableStateFlow(ProjectSortMode.MODIFIED)
     val activeSnapshots = MutableStateFlow<List<ProjectSnapshot>>(emptyList())
+    private var versionsJob: Job? = null
 
     val projects: StateFlow<List<ProjectSummary>> = combine(
         projectRepository.observeProjects(),
@@ -127,11 +130,15 @@ class ProjectsViewModel @Inject constructor(
     }
 
     fun rename(id: String, name: String) { viewModelScope.launch { projectRepository.renameProject(id, name) } }
+    fun updateSettings(id: String, title: String, ratio: ProjectAspectRatio, res: VideoResolutionPreset, fps: Int) {
+        viewModelScope.launch { projectRepository.updateProjectSettings(id, title, ratio, res, fps) }
+    }
     fun duplicate(id: String) { viewModelScope.launch { projectRepository.duplicateProject(id) } }
     fun delete(id: String) { viewModelScope.launch { projectRepository.deleteProject(id) } }
     fun createFolder(name: String) { viewModelScope.launch { projectRepository.createFolder(name) } }
     fun loadVersions(projectId: String) {
-        viewModelScope.launch {
+        versionsJob?.cancel()
+        versionsJob = viewModelScope.launch {
             projectRepository.observeSnapshots(projectId).collect { activeSnapshots.value = it }
         }
     }
@@ -157,6 +164,7 @@ fun ProjectsScreen(
     var showNewProject by remember { mutableStateOf(false) }
     var showNewFolder by remember { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<ProjectSummary?>(null) }
+    var settingsTarget by remember { mutableStateOf<ProjectSummary?>(null) }
     var deleteTarget by remember { mutableStateOf<ProjectSummary?>(null) }
     var versionsTarget by remember { mutableStateOf<ProjectSummary?>(null) }
 
@@ -270,6 +278,11 @@ fun ProjectsScreen(
                                     }
                                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                                         DropdownMenuItem(
+                                            text = { Text("Project Settings") },
+                                            leadingIcon = { Icon(Icons.Rounded.Settings, null) },
+                                            onClick = { menuOpen = false; settingsTarget = project }
+                                        )
+                                        DropdownMenuItem(
                                             text = { Text("Rename") },
                                             leadingIcon = { Icon(Icons.Rounded.DriveFileRenameOutline, null) },
                                             onClick = { menuOpen = false; renameTarget = project }
@@ -326,6 +339,46 @@ fun ProjectsScreen(
                 Button(onClick = { viewModel.createFolder(name); showNewFolder = false }) { Text("Create") }
             },
             dismissButton = { TextButton(onClick = { showNewFolder = false }) { Text("Cancel") } }
+        )
+    }
+
+    settingsTarget?.let { target ->
+        var sTitle by remember(target.id) { mutableStateOf(target.title) }
+        var sRatio by remember(target.id) {
+            mutableStateOf(ProjectAspectRatio.entries.firstOrNull { it.label == target.aspectRatio } ?: ProjectAspectRatio.LANDSCAPE_16_9)
+        }
+        var sRes by remember(target.id) { mutableStateOf(VideoResolutionPreset.FHD_1080P) }
+        var sFps by remember(target.id) { mutableStateOf(30) }
+        AlertDialog(
+            onDismissRequest = { settingsTarget = null },
+            title = { Text("Project Settings") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = sTitle, onValueChange = { sTitle = it }, label = { Text("Title") }, singleLine = true)
+                    Text("Aspect Ratio", style = MaterialTheme.typography.labelLarge)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(listOf(ProjectAspectRatio.LANDSCAPE_16_9, ProjectAspectRatio.VERTICAL_9_16, ProjectAspectRatio.SQUARE_1_1, ProjectAspectRatio.PORTRAIT_4_5)) { r ->
+                            FilterChip(selected = sRatio == r, onClick = { sRatio = r }, label = { Text(r.label) })
+                        }
+                    }
+                    Text("Resolution", style = MaterialTheme.typography.labelLarge)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(listOf(VideoResolutionPreset.SD_480P, VideoResolutionPreset.HD_720P, VideoResolutionPreset.FHD_1080P, VideoResolutionPreset.QHD_1440P, VideoResolutionPreset.UHD_4K)) { res ->
+                            FilterChip(selected = sRes == res, onClick = { sRes = res }, label = { Text(res.label.substringBefore(" ")) })
+                        }
+                    }
+                    Text("Frame Rate", style = MaterialTheme.typography.labelLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(24, 25, 30, 60).forEach { f ->
+                            FilterChip(selected = sFps == f, onClick = { sFps = f }, label = { Text("${f}fps") })
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = { viewModel.updateSettings(target.id, sTitle, sRatio, sRes, sFps); settingsTarget = null }) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { settingsTarget = null }) { Text("Cancel") } }
         )
     }
 
