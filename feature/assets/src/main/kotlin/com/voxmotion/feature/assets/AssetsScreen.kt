@@ -300,7 +300,7 @@ fun AssetsScreen(
                     FilterChip(
                         selected = selectedFolder == f,
                         onClick = { viewModel.folderFilter.value = if (selectedFolder == f) null else f },
-                        leadingIcon = { Icon(Icons.Rounded.Folder, null, Modifier.size(14.dp)) },
+                        leadingIcon = { Icon(Icons.Rounded.Folder, null, modifier = Modifier.size(14.dp)) },
                         label = { Text(f) }
                     )
                 }

@@ -149,24 +149,24 @@ private fun EditPanelContent(state: EditorUiState, vm: EditorViewModel) {
         return
     }
     Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        AssistChip(onClick = { vm.splitSelectedAtPlayhead() }, label = { Text("Split") }, leadingIcon = { Icon(Icons.Outlined.ContentCut, null, Modifier.size(16.dp)) })
-        AssistChip(onClick = { vm.createFreezeFrameAtPlayhead() }, label = { Text("Freeze") }, leadingIcon = { Icon(Icons.Outlined.Pause, null, Modifier.size(16.dp)) })
-        AssistChip(onClick = { vm.copySelectedClips() }, label = { Text("Copy") }, leadingIcon = { Icon(Icons.Outlined.ContentCopy, null, Modifier.size(16.dp)) })
+        AssistChip(onClick = { vm.splitSelectedAtPlayhead() }, label = { Text("Split") }, leadingIcon = { Icon(Icons.Outlined.ContentCut, null, modifier = Modifier.size(16.dp)) })
+        AssistChip(onClick = { vm.createFreezeFrameAtPlayhead() }, label = { Text("Freeze") }, leadingIcon = { Icon(Icons.Outlined.Pause, null, modifier = Modifier.size(16.dp)) })
+        AssistChip(onClick = { vm.copySelectedClips() }, label = { Text("Copy") }, leadingIcon = { Icon(Icons.Outlined.ContentCopy, null, modifier = Modifier.size(16.dp)) })
         if (state.clipboardCount > 0) {
-            AssistChip(onClick = { vm.pasteAtPlayhead() }, label = { Text("Paste") }, leadingIcon = { Icon(Icons.Outlined.ContentPaste, null, Modifier.size(16.dp)) })
+            AssistChip(onClick = { vm.pasteAtPlayhead() }, label = { Text("Paste") }, leadingIcon = { Icon(Icons.Outlined.ContentPaste, null, modifier = Modifier.size(16.dp)) })
         }
         AssistChip(onClick = { vm.duplicateSelectedClip() }, label = { Text("Duplicate") })
         AssistChip(
             onClick = { vm.toggleClipLock(clip.id) },
             label = { Text(if (clip.isLocked) "Unlock" else "Lock") },
-            leadingIcon = { Icon(if (clip.isLocked) Icons.Outlined.LockOpen else Icons.Outlined.Lock, null, Modifier.size(16.dp)) }
+            leadingIcon = { Icon(if (clip.isLocked) Icons.Outlined.LockOpen else Icons.Outlined.Lock, null, modifier = Modifier.size(16.dp)) }
         )
         AssistChip(
             onClick = { vm.toggleClipHidden(clip.id) },
             label = { Text(if (clip.isHidden) "Show" else "Hide") },
-            leadingIcon = { Icon(if (clip.isHidden) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff, null, Modifier.size(16.dp)) }
+            leadingIcon = { Icon(if (clip.isHidden) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff, null, modifier = Modifier.size(16.dp)) }
         )
-        AssistChip(onClick = { vm.deleteSelectedClip() }, label = { Text("Delete") }, leadingIcon = { Icon(Icons.Outlined.Delete, null, Modifier.size(16.dp)) })
+        AssistChip(onClick = { vm.deleteSelectedClip() }, label = { Text("Delete") }, leadingIcon = { Icon(Icons.Outlined.Delete, null, modifier = Modifier.size(16.dp)) })
     }
 
     val vp = clip.payload as? ClipPayload.Video
@@ -177,13 +177,13 @@ private fun EditPanelContent(state: EditorUiState, vm: EditorViewModel) {
                 selected = vp.isReversed,
                 onClick = { vm.updateSelectedVideoPayload { it.copy(isReversed = !it.isReversed) } },
                 label = { Text("Reverse") },
-                leadingIcon = { Icon(Icons.Outlined.SwapHoriz, null, Modifier.size(16.dp)) }
+                leadingIcon = { Icon(Icons.Outlined.SwapHoriz, null, modifier = Modifier.size(16.dp)) }
             )
             FilterChip(
                 selected = clip.transform.flipHorizontal,
                 onClick = { vm.updateSelectedClip { it.copy(transform = it.transform.copy(flipHorizontal = !it.transform.flipHorizontal)) } },
                 label = { Text("Flip H") },
-                leadingIcon = { Icon(Icons.Outlined.Flip, null, Modifier.size(16.dp)) }
+                leadingIcon = { Icon(Icons.Outlined.Flip, null, modifier = Modifier.size(16.dp)) }
             )
             FilterChip(
                 selected = clip.transform.flipVertical,
@@ -389,7 +389,7 @@ private fun KeyframesPanelContent(state: EditorUiState, vm: EditorViewModel) {
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         OutlinedButton(onClick = { vm.jumpToPrevKeyframe(prop) }) {
-            Icon(Icons.Outlined.NavigateBefore, null, Modifier.size(16.dp))
+            Icon(Icons.Outlined.NavigateBefore, null, modifier = Modifier.size(16.dp))
             Text("Prev ◆", fontSize = 12.sp)
         }
         Row(
@@ -411,7 +411,7 @@ private fun KeyframesPanelContent(state: EditorUiState, vm: EditorViewModel) {
         }
         OutlinedButton(onClick = { vm.jumpToNextKeyframe(prop) }) {
             Text("Next ◆", fontSize = 12.sp)
-            Icon(Icons.Outlined.NavigateNext, null, Modifier.size(16.dp))
+            Icon(Icons.Outlined.NavigateNext, null, modifier = Modifier.size(16.dp))
         }
     }
 
@@ -558,17 +558,17 @@ private fun TracksPanelContent(project: com.voxmotion.core.model.DocumentaryProj
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text("${track.name} (${track.clips.size})", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-            IconButton(onClick = { vm.reorderTrack(track.id, -1) }, modifier = Modifier.size(28.dp)) { Icon(Icons.Outlined.ArrowUpward, "Move up", Modifier.size(16.dp)) }
-            IconButton(onClick = { vm.reorderTrack(track.id, 1) }, modifier = Modifier.size(28.dp)) { Icon(Icons.Outlined.ArrowDownward, "Move down", Modifier.size(16.dp)) }
+            IconButton(onClick = { vm.reorderTrack(track.id, -1) }, modifier = Modifier.size(28.dp)) { Icon(Icons.Outlined.ArrowUpward, "Move up", modifier = Modifier.size(16.dp)) }
+            IconButton(onClick = { vm.reorderTrack(track.id, 1) }, modifier = Modifier.size(28.dp)) { Icon(Icons.Outlined.ArrowDownward, "Move down", modifier = Modifier.size(16.dp)) }
             IconButton(onClick = { vm.toggleTrackVisibility(track.id) }, modifier = Modifier.size(28.dp)) {
-                Icon(if (!track.isHidden) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff, "Visibility", Modifier.size(16.dp))
+                Icon(if (!track.isHidden) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff, "Visibility", modifier = Modifier.size(16.dp))
             }
             IconButton(onClick = { vm.toggleTrackMute(track.id) }, modifier = Modifier.size(28.dp)) {
-                Icon(if (track.isMuted) Icons.Outlined.VolumeOff else Icons.Outlined.VolumeUp, "Mute", Modifier.size(16.dp))
+                Icon(if (track.isMuted) Icons.Outlined.VolumeOff else Icons.Outlined.VolumeUp, "Mute", modifier = Modifier.size(16.dp))
             }
             if (track.type != TrackType.MAIN_VIDEO) {
                 IconButton(onClick = { vm.removeTrack(track.id) }, modifier = Modifier.size(28.dp)) {
-                    Icon(Icons.Outlined.Delete, "Delete track", tint = VoxColors.Danger, Modifier.size(16.dp))
+                    Icon(Icons.Outlined.Delete, "Delete track", tint = VoxColors.Danger, modifier = Modifier.size(16.dp))
                 }
             }
         }
@@ -592,7 +592,7 @@ private fun MarkersPanelContent(state: EditorUiState, project: com.voxmotion.cor
                 markerLabel = ""
             },
             label = { Text("Add") },
-            leadingIcon = { Icon(Icons.Outlined.Add, null, Modifier.size(16.dp)) }
+            leadingIcon = { Icon(Icons.Outlined.Add, null, modifier = Modifier.size(16.dp)) }
         )
     }
     if (project.markers.isEmpty()) {
@@ -612,7 +612,7 @@ private fun MarkersPanelContent(state: EditorUiState, project: com.voxmotion.cor
                 Spacer(Modifier.width(8.dp))
                 Text("${TimecodeFormatter.formatDurationShort(m.timeMs)} • ${m.label}", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                 IconButton(onClick = { vm.deleteMarker(m.id) }, modifier = Modifier.size(28.dp)) {
-                    Icon(Icons.Outlined.Delete, "Delete marker", Modifier.size(16.dp))
+                    Icon(Icons.Outlined.Delete, "Delete marker", modifier = Modifier.size(16.dp))
                 }
             }
         }

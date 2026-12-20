@@ -358,8 +358,8 @@ fun EditorScreen(
                 Text("${state.selectedClipIds.size} selected", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = VoxColors.AccentPrimary, modifier = Modifier.weight(1f))
                 TextButton(onClick = { viewModel.nudgeSelectedClips(-200L) }) { Text("-0.2s", fontSize = 11.sp) }
                 TextButton(onClick = { viewModel.nudgeSelectedClips(200L) }) { Text("+0.2s", fontSize = 11.sp) }
-                IconButton(onClick = viewModel::copySelectedClips, modifier = Modifier.size(28.dp)) { Icon(Icons.Outlined.ContentCopy, "Copy", Modifier.size(16.dp)) }
-                IconButton(onClick = viewModel::deleteSelectedClip, modifier = Modifier.size(28.dp)) { Icon(Icons.Outlined.Delete, "Delete", tint = VoxColors.Danger, Modifier.size(16.dp)) }
+                IconButton(onClick = viewModel::copySelectedClips, modifier = Modifier.size(28.dp)) { Icon(Icons.Outlined.ContentCopy, "Copy", modifier = Modifier.size(16.dp)) }
+                IconButton(onClick = viewModel::deleteSelectedClip, modifier = Modifier.size(28.dp)) { Icon(Icons.Outlined.Delete, "Delete", tint = VoxColors.Danger, modifier = Modifier.size(16.dp)) }
                 TextButton(onClick = viewModel::clearSelection) { Text("Done", fontSize = 11.sp) }
             }
         }
