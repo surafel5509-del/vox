@@ -20,7 +20,6 @@ import com.voxmotion.core.storage.StudioStorageManager
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.CancellationException
-import kotlinx.serialization.json.Json
 
 @HiltWorker
 class ExportWorker @AssistedInject constructor(
@@ -31,8 +30,6 @@ class ExportWorker @AssistedInject constructor(
     private val exportEngine: VideoExportEngine,
     private val storageManager: StudioStorageManager
 ) : CoroutineWorker(appContext, params) {
-
-    private val json = Json { ignoreUnknownKeys = true }
 
     override suspend fun doWork(): Result {
         val jobId = inputData.getString(KEY_JOB_ID) ?: return Result.failure()
@@ -46,7 +43,7 @@ class ExportWorker @AssistedInject constructor(
             exportJobDao.upsert(jobEntity.copy(status = ExportStatus.FAILED.name, errorMessage = err.message))
             return Result.failure()
         }
-        val config = runCatching { json.decodeFromString(ExportConfig.serializer(), jobEntity.configJson) }
+        val config = runCatching { ProjectSerializer.json.decodeFromString(ExportConfig.serializer(), jobEntity.configJson) }
             .getOrElse { ExportConfig() }
 
         ensureNotificationChannel()

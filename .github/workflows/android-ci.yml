@@ -57,7 +57,7 @@ jobs:
           echo "=== Gradle build failed; emitting annotations ==="
           grep -E "^(e: |FAILURE:|> Task .* FAILED|What went wrong:|Could not |Caused by:|Execution failed|Unresolved reference|Type mismatch|Argument type|Missing |Error:|.*error:)" build_output.log | head -n 80 | while IFS= read -r line; do
             safe="${line//%/%%}"
-            echo "::error::${safe:0:300}"
+            echo "::error::${safe:0:350}"
           done
           exit 1
 
