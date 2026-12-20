@@ -25,8 +25,18 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Ensure Android SDK 35 is installed
+        run: |
+          SDK_DIR="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
+          echo "sdk.dir=$SDK_DIR" > local.properties
+          SDKMANAGER="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$SDK_DIR/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1)"
+          fi
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" > /dev/null 2>&1 || true
+          ls -la "$SDK_DIR/platforms" "$SDK_DIR/build-tools"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -34,13 +44,25 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x gradlew
 
-      - name: Run unit tests across all modules
-        run: ./gradlew :core:model:test testDebugUnitTest --stacktrace
+      - name: Run unit tests and assemble Debug APK
+        id: gradle_build
+        run: |
+          set -o pipefail
+          ./gradlew :core:model:test testDebugUnitTest :app:assembleDebug --no-daemon --console=plain 2>&1 | tee build_output.log
+        continue-on-error: true
 
-      - name: Build Debug APK
-        run: ./gradlew :app:assembleDebug --stacktrace
+      - name: Report Gradle errors as annotations if build failed
+        if: steps.gradle_build.outcome == 'failure'
+        run: |
+          echo "=== Gradle build failed; emitting annotations ==="
+          grep -E "^(e: |FAILURE:|> Task .* FAILED|What went wrong:|Could not |Caused by:|Execution failed|Unresolved reference|Type mismatch|Argument type|Missing |Error:|.*error:)" build_output.log | head -n 80 | while IFS= read -r line; do
+            safe="${line//%/%%}"
+            echo "::error::${safe:0:300}"
+          done
+          exit 1
 
       - name: Upload Debug APK artifact
+        if: steps.gradle_build.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: VoxMotionStudio-debug-apk
