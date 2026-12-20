@@ -356,9 +356,10 @@ fun HomeScreen(
                                 .background(VoxColors.CanvasDark),
                             contentAlignment = Alignment.Center
                         ) {
-                            if (latest.thumbnailPath != null && File(latest.thumbnailPath).exists()) {
+                            val latestThumb = latest.thumbnailPath
+                            if (latestThumb != null && File(latestThumb).exists()) {
                                 AsyncImage(
-                                    model = File(latest.thumbnailPath),
+                                    model = File(latestThumb),
                                     contentDescription = latest.title,
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize()
@@ -547,9 +548,10 @@ fun HomeScreen(
                                     .background(VoxColors.BackgroundSecondary),
                                 contentAlignment = Alignment.Center
                             ) {
-                                if (asset.thumbnailPath != null && File(asset.thumbnailPath).exists()) {
+                                val assetThumb = asset.thumbnailPath
+                                if (assetThumb != null && File(assetThumb).exists()) {
                                     AsyncImage(
-                                        model = File(asset.thumbnailPath),
+                                        model = File(assetThumb),
                                         contentDescription = asset.name,
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier.fillMaxSize()

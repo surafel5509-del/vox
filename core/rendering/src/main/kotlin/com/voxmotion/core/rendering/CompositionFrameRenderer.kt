@@ -194,7 +194,8 @@ class CompositionFrameRenderer(
             return
         }
         val adj = payload.adjustments
-        if (adj.parallaxEnabled && adj.foregroundMaskPath != null && File(adj.foregroundMaskPath).exists()) {
+        val fgPath = adj.foregroundMaskPath
+        if (adj.parallaxEnabled && fgPath != null && File(fgPath).exists()) {
             // 2.5D Parallax: background moves slower than foreground cut-out layer
             val progress = (clipTimeMs.toFloat() / clip.durationMs.coerceAtLeast(1L)).coerceIn(0f, 1f)
             val bgScale = 1f + (adj.backgroundDepthScale - 1f) * progress
@@ -204,7 +205,7 @@ class CompositionFrameRenderer(
                 transform.copy(scaleX = transform.scaleX * bgScale, scaleY = transform.scaleY * bgScale),
                 clipTimeMs, clip.durationMs, width, height, false
             )
-            loadImageBitmap(adj.foregroundMaskPath, width, height)?.let { fg ->
+            loadImageBitmap(fgPath, width, height)?.let { fg ->
                 drawBitmapWithAdjustments(
                     canvas, fg, adj.copy(kenBurnsEnabled = false, blurPx = 0f), clip.effects,
                     transform.copy(
@@ -903,8 +904,9 @@ class CompositionFrameRenderer(
             canvas.drawRoundRect(cardRect, 6f * scaleRatio, 6f * scaleRatio, fillPaint)
 
             // Photo inside polaroid if present
-            if (item.kind == EvidenceItemKind.PHOTO && item.mediaUri != null) {
-                loadImageBitmap(item.mediaUri, iw.toInt(), ih.toInt())?.let { bmp ->
+            val itemMediaUri = item.mediaUri
+            if (item.kind == EvidenceItemKind.PHOTO && itemMediaUri != null) {
+                loadImageBitmap(itemMediaUri, iw.toInt(), ih.toInt())?.let { bmp ->
                     val imgRect = RectF(cardRect.left + 10f, cardRect.top + 10f, cardRect.right - 10f, cardRect.bottom - 36f * scaleRatio)
                     canvas.drawBitmap(bmp, null, imgRect, fillPaint)
                 }

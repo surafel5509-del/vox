@@ -245,7 +245,8 @@ fun AssetsScreen(
                     verticalArrangement = Arrangement.spacedBy(VoxSpacing.Xs)
                 ) {
                     items(assets, key = { it.id }) { asset ->
-                        val isDup = asset.sha256Hash != null && asset.sha256Hash in dupHashes
+                        val assetHash = asset.sha256Hash
+                        val isDup = assetHash != null && assetHash in dupHashes
                         VoxCard {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(
@@ -255,10 +256,11 @@ fun AssetsScreen(
                                         .background(VoxColors.BackgroundSecondary),
                                     contentAlignment = Alignment.Center
                                 ) {
+                                    val assetThumb = asset.thumbnailPath
                                     when {
                                         asset.isMissing -> Icon(Icons.Rounded.BrokenImage, null, tint = VoxColors.Danger)
-                                        asset.thumbnailPath != null && File(asset.thumbnailPath).exists() -> AsyncImage(
-                                            model = File(asset.thumbnailPath),
+                                        assetThumb != null && File(assetThumb).exists() -> AsyncImage(
+                                            model = File(assetThumb),
                                             contentDescription = asset.name,
                                             contentScale = ContentScale.Crop,
                                             modifier = Modifier.fillMaxSize()

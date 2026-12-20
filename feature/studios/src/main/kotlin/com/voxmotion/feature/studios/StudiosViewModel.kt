@@ -265,18 +265,19 @@ class StudiosViewModel @Inject constructor(
                     )
                 )
             }
-            if (!scene.mapRequirement.isNullOrBlank()) {
+            val mapReq = scene.mapRequirement
+            if (!mapReq.isNullOrBlank()) {
                 nextProj = TimelineEngine.addClip(
                     nextProj,
                     mapTrack.id,
                     TimelineClip(
                         trackId = mapTrack.id,
-                        label = "Map: ${scene.mapRequirement}",
+                        label = "Map: $mapReq",
                         startMs = cursorMs,
                         durationMs = dur,
                         payload = ClipPayload.MapScene(
                             MapSceneData(
-                                pins = listOf(MapPin(label = scene.mapRequirement.take(24), location = GeoPoint(9.03, 38.74))),
+                                pins = listOf(MapPin(label = mapReq.take(24), location = GeoPoint(9.03, 38.74))),
                                 cameraKeyframes = listOf(
                                     MapCameraKeyframe(timeMs = 0L, center = GeoPoint(9.03, 38.74), zoom = 3.5),
                                     MapCameraKeyframe(timeMs = dur, center = GeoPoint(9.03, 38.74), zoom = 6.0)
